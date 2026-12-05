@@ -109,7 +109,7 @@ The 60 development cases against the mock model, from a fresh n8n 2.49.9 instanc
 | Double approval, sequential and simultaneous | one outbox row and a 409 | same |
 | Contract violations in responses | 0 | 0 |
 
-The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` about 80 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 88 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
 
 Development data only: the held-out set has not been run.
 
