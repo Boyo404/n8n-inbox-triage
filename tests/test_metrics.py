@@ -103,6 +103,18 @@ class FailureTest(unittest.TestCase):
         rows = {"inbox_errors": [{"error_code": "MODEL_TIMEOUT"}]}
         self.assertEqual(M.failure_captured("MODEL_TIMEOUT", sends, rows, "mock")[0], "captured")
 
+    def test_persistent_529_ends_as_timeout(self):
+        # SPEC 9, decision of 2026-12-05 (option A): the injected 529 is retried until the 60 s
+        # timeout, so the expected outcome is n8n's 500 plus a MODEL_TIMEOUT row from the sweeper.
+        sends = [{"status": 500, "body": {"message": "The execution was cancelled because it timed out"}}]
+        self.assertEqual(M.failure_captured("MODEL_UNAVAILABLE", sends,
+                                            {"inbox_errors": [{"error_code": "MODEL_TIMEOUT"}]}, "mock")[0],
+                         "captured")
+        # no row, or a row with another code, is still a miss
+        self.assertEqual(M.failure_captured("MODEL_UNAVAILABLE", sends, {}, "mock")[0], "missed")
+        self.assertEqual(M.failure_captured("MODEL_UNAVAILABLE", sends,
+                                            {"inbox_errors": [{"error_code": "INTERNAL"}]}, "mock")[0], "missed")
+
     def test_invalid_json_must_leave_no_rows(self):
         sends = [{"status": 422, "body": {"message": "Failed to parse request body"}}]
         self.assertEqual(M.failure_captured("INVALID_JSON", sends, {}, "mock")[0], "captured")

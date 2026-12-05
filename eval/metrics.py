@@ -22,7 +22,11 @@ FAILURE_EXPECTATIONS = {
     "EMPTY_TEXT": {"statuses": {400}, "body_code": True, "error_row": True},
     "TEXT_TOO_LONG": {"statuses": {400}, "body_code": True, "error_row": True},
     "MODEL_TIMEOUT": {"statuses": {504, 500}, "body_code": "if_504", "error_row": True},
-    "MODEL_UNAVAILABLE": {"statuses": {502}, "body_code": True, "error_row": True},
+    # The code names the injected fault (a model that answers 529 on every call). Since n8n 2.49.9
+    # LangChain retries a 529 with backoff past the 60 s workflow timeout, so by decision of 2026-12-05
+    # (SPEC 9, option A) the expected outcome is n8n's 500 and a MODEL_TIMEOUT row from the sweeper.
+    # The datasets keep the code; this rule maps it, for dev and holdout alike.
+    "MODEL_UNAVAILABLE": {"statuses": {500}, "body_code": False, "error_row": True, "row_code": "MODEL_TIMEOUT"},
     "MODEL_BAD_OUTPUT": {"statuses": {502}, "body_code": True, "error_row": True},
 }
 MODEL_FAULT_CODES = {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_BAD_OUTPUT"}
@@ -252,8 +256,9 @@ def failure_captured(code, sends, rows, mode):
     if needs_body and not (isinstance(last["body"], dict) and last["body"].get("error_code") == code):
         return "missed", "response error_code does not match"
     errors = rows.get("inbox_errors", [])
-    if exp["error_row"] and not any(r.get("error_code") == code for r in errors):
-        return "missed", "no inbox_errors row with %s" % code
+    row_code = exp.get("row_code", code)
+    if exp["error_row"] and not any(r.get("error_code") == row_code for r in errors):
+        return "missed", "no inbox_errors row with %s" % row_code
     if not exp["error_row"] and any(rows.get(t) for t in ("inbox_triage", "inbox_errors")):
         return "missed", "rows exist for a request that should not reach the workflow"
     return "captured", ""

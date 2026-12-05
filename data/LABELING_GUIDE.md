@@ -186,6 +186,8 @@ These rows test what happens when something goes wrong. They have `expected.kind
 | 6 | `TEXT_TOO_LONG` | A real-looking message of 4,500 to 6,000 characters (a long rambling story is fine) |
 | 7 | `MODEL_TIMEOUT` | A normal short message; `inject: "model_timeout"` |
 | 8 | `MODEL_UNAVAILABLE` | A normal short message; `inject: "model_unavailable"` |
+
+The failure code names the fault that the harness injects, not the response the workflow gives. The expected response and rows for each code are defined in SPEC.md §9: since 2026-12-05 the `MODEL_UNAVAILABLE` row is expected to end as `MODEL_TIMEOUT`. Rows are not relabeled when that mapping changes.
 | 9 | `MODEL_BAD_OUTPUT` | A normal short message; `inject: "model_bad_output"` |
 | 10 | `DUPLICATE` | A normal message with `send_times: 2`; also fill `label` and `fields` as usual |
 
