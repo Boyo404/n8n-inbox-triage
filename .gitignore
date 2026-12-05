@@ -1,0 +1,14 @@
+# Datos locales de n8n: base de datos, clave de cifrado (config) y registros
+.n8n-data/
+*.sqlite*
+n8nEventLog*
+*.log
+# Secretos y credenciales (tambien las de prueba)
+.env*
+credentials*.json
+cred*.json
+!credentials.example.json
+# Python
+__pycache__/
+*.pyc
+.venv/

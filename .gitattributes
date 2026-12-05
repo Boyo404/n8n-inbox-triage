@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+# Dataset and seal: byte-exact, no line-ending conversion (the SHA-256 seal depends on it)
+data/*.jsonl -text
+data/*.sha256 -text
