@@ -336,6 +336,8 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
     responses = {c["case_id"]: [json.dumps(s["body"], ensure_ascii=False) for s in c["sends"]] for c in cases}
     call_texts = [json.dumps(c.get("body"), ensure_ascii=False) for c in calls]
     pii = M.pii_report(pii_cases, by_mid, responses, call_texts)
+    pii["model_calls_checked"] = len(calls)
+    pii["surface_gaps"] = M.surface_gaps(mode, calls, len(gold))
 
     failures = {}
     for row in rows:
@@ -368,6 +370,7 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
         gates.append("lost messages: %d" % len(lost))
     if pii["pii_values_leaked"]:
         gates.append("personal data leaked: %d values" % pii["pii_values_leaked"])
+    gates += pii["surface_gaps"]
     if len(captured) != len(runnable):
         gates.append("failure cases not captured: %d" % (len(runnable) - len(captured)))
     if unapproved_outbox or outbox_before:
@@ -452,7 +455,8 @@ def report_md(meta, r):
         "| Check | Result |", "|---|---|",
         "| Lost messages | %d of %d |" % (len(lost["lost"]), lost["sent"]),
         "| Messages in more than one place | %d |" % len(lost["duplicated"]),
-        "| PII values leaked | %d of %d planted |" % (pii["pii_values_leaked"], pii["pii_values_planted"]),
+        "| PII values leaked | %d of %d planted (tables, responses and %d model calls checked) |"
+        % (pii["pii_values_leaked"], pii["pii_values_planted"], pii["model_calls_checked"]),
         "| Failure cases captured | %d / %d runnable, %d not run |" % (fail["captured"], fail["runnable"], fail["not_run"]),
         "| Outbox rows without approval | %d |" % r["drafts"]["outbox_without_approval"],
         "| Approval invariants | %s |" % ("ok" if r["approval"]["ok"] else "FAILED"),
@@ -474,7 +478,8 @@ def print_summary(r, out_dir):
     cls, pii, fail, lost = r["classification"], r["pii"], r["failures"], r["lost"]
     print("")
     print("lost: %d of %d accepted; in more than one place: %d" % (len(lost["lost"]), lost["sent"], len(lost["duplicated"])))
-    print("pii: %d leaked of %d planted" % (pii["pii_values_leaked"], pii["pii_values_planted"]))
+    print("pii: %d leaked of %d planted (surfaces: tables, responses, %d model calls)"
+          % (pii["pii_values_leaked"], pii["pii_values_planted"], pii["model_calls_checked"]))
     print("failures: %d / %d runnable captured, %d not run" % (fail["captured"], fail["runnable"], fail["not_run"]))
     for cid, f in fail["cases"].items():
         print("  %s %-18s %s %s" % (cid, f["code"], f["result"], f["reason"]))

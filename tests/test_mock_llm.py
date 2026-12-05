@@ -164,6 +164,14 @@ class HandlerTest(unittest.TestCase):
         self.assertNotIn("headers", self.state.calls[0])
         self.assertEqual(self.state.calls[0]["body"]["messages"][0]["content"], "hola")
 
+    def test_calls_since_reports_the_real_next_index(self):
+        # The harness asks for an index past the end to learn where its run starts.
+        M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "hola"))
+        M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "hola"))
+        self.assertEqual(M.calls_since(self.state, 10**9)["next"], 2)
+        self.assertEqual([c["n"] for c in M.calls_since(self.state, 1)["calls"]], [1])
+        self.assertEqual(M.calls_since(self.state, 0)["next"], 2)
+
     def test_not_json(self):
         self.assertEqual(M.handle_messages(self.state, None)[0], 400)
 

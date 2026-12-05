@@ -412,6 +412,14 @@ class State:
                     fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def calls_since(state, since):
+    """Logged calls from index `since` on; `next` is the index the next call will get."""
+    with state.lock:
+        start = max(0, min(int(since), len(state.calls)))
+        calls = list(state.calls[start:])
+    return {"calls": calls, "next": start + len(calls)}
+
+
 def handle_messages(state, body, hold_seconds=None):
     """(HTTP status, JSON payload) for one POST /v1/messages, honouring the current fault mode."""
     if body is None:
@@ -479,9 +487,7 @@ class Handler(BaseHTTPRequestHandler):
                                          "last_id": MOCK_MODELS[-1]})
         if url.path == "/_control/calls":
             since = int((parse_qs(url.query).get("since") or ["0"])[0])
-            with self.state.lock:
-                calls = list(self.state.calls[since:])
-            return self._send_json(200, {"calls": calls, "next": since + len(calls)})
+            return self._send_json(200, calls_since(self.state, since))
         if url.path == "/_control/health":
             return self._send_json(200, {"ok": True, "mode": self.state.mode})
         return self._send_json(404, {"error": "not found"})

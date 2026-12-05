@@ -142,6 +142,10 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(M.invented_prices("El corte cuesta 350 MXN y las luces desde 1,400 MXN."), [])
         self.assertEqual(M.invented_prices("Te lo dejamos en 499 pesos"), ["499"])
 
+    def test_empty_model_log_is_a_gap_in_mock_mode(self):
+        self.assertTrue(M.surface_gaps("mock", [], 50))
+        self.assertEqual(M.surface_gaps("mock", [{"body": {}}], 50), [])
+
     def test_stacktrace_is_removed(self):
         body = M.strip_stacktrace({"message": "x", "stacktrace": "at somewhere"})
         self.assertNotIn("stacktrace", body)

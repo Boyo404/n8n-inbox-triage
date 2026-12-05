@@ -311,6 +311,14 @@ def invented_prices(draft):
     return [a for a in amounts if len(a) >= 3 and a not in PRICE_AMOUNTS]
 
 
+def surface_gaps(mode, model_calls, accepted_classifiable):
+    """A leak check is only evidence if every surface was actually read."""
+    gaps = []
+    if mode == "mock" and accepted_classifiable and not model_calls:
+        gaps.append("no model calls were logged, so the model-call surface was not checked")
+    return gaps
+
+
 def strip_stacktrace(body):
     """n8n's own error bodies carry a stack trace with local paths; it is removed before saving."""
     if isinstance(body, dict) and "stacktrace" in body:
