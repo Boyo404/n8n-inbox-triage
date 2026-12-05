@@ -290,7 +290,20 @@ def run(args):
                                     (last["body"] or {}).get("label") or (last["body"] or {}).get("error_code")
                                     if isinstance(last["body"], dict) else ""), flush=True)
 
-    accepted = [c["message_id"] for c in cases if c["message_id"]]
+    # Classifier answers a real model can give: no category at all, or two. Not dataset cases.
+    probes = {}
+    for mode, expect in (("no_category", "MODEL_BAD_OUTPUT"), ("two_categories", "complaint")):
+        mid = "%s-probe-%s" % (run_id, mode.replace("_", "-"))
+        http("POST", mock + "/_control/fault", body={"mode": mode})
+        try:
+            status, body, _ = hook("POST", webhook, body={"message_id": mid, "channel": "email",
+                                                           "received_at": "2026-12-08T10:00:00-06:00",
+                                                           "text": "Hola, quiero cita el jueves"})
+        finally:
+            http("POST", mock + "/_control/reset", body={})
+        probes[mode] = {"message_id": mid, "expect": expect, "status": status, "body": M.strip_stacktrace(body)}
+
+    accepted = [c["message_id"] for c in cases if c["message_id"]] + [p["message_id"] for p in probes.values()]
 
     def export_rows():
         status, body, _ = hook("GET", webhook + "/export?prefix=" + run_id, timeout=60)
@@ -314,9 +327,31 @@ def run(args):
     calls = http("GET", mock + "/_control/calls?since=%d" % call_start)[1].get("calls", [])
 
     result = compute(rows, cases, export, export_final, calls, args.mode, outbox_before, approval)
+    result["classifier_probes"] = check_probes(probes, group_rows(export_final))
+    if not result["classifier_probes"]["ok"]:
+        result["gates_failed"].append("classifier probes failed (no category / two categories)")
     out_dir = write_outputs(args, run_id, started, ended, rows, cases, export_final, calls, result, approval)
     print_summary(result, out_dir)
     return 1 if result["gates_failed"] else 0
+
+
+def check_probes(probes, by_mid):
+    """no_category must end as one MODEL_BAD_OUTPUT error (502); two_categories as one complaint row."""
+    out = {}
+    for mode, probe in probes.items():
+        rows = by_mid.get(probe["message_id"], {})
+        triage, errors = rows.get("inbox_triage", []), rows.get("inbox_errors", [])
+        body = probe["body"] if isinstance(probe["body"], dict) else {}
+        if probe["expect"] == "MODEL_BAD_OUTPUT":
+            ok = (probe["status"] == 502 and body.get("error_code") == "MODEL_BAD_OUTPUT" and not triage
+                  and len(errors) == 1 and errors[0].get("error_code") == "MODEL_BAD_OUTPUT")
+        else:
+            ok = (probe["status"] == 200 and body.get("label") == probe["expect"] and len(triage) == 1
+                  and triage[0].get("label") == probe["expect"] and not errors)
+        out[mode] = {"status": probe["status"], "response": body, "triage_rows": len(triage),
+                     "error_rows": len(errors), "ok": ok}
+    out["ok"] = all(v["ok"] for v in out.values())
+    return out
 
 
 def check_approvals(base, run_id, export):
@@ -550,6 +585,9 @@ def print_summary(r, out_dir):
         r["drafts"]["outbox_without_approval"]))
     print("request without webhook token: status %s, %s" % (r["webhook_token"]["no_token_status"],
                                                             "refused" if r["webhook_token"]["ok"] else "NOT REFUSED"))
+    probes = r.get("classifier_probes", {})
+    print("classifier probes: %s" % ", ".join("%s %s %s" % (m, v["status"], "ok" if v["ok"] else "FAILED")
+                                               for m, v in probes.items() if m != "ok"))
     print("contract violations: %d; drafts with invented prices: %d" % (len(r["contract_violations"]),
                                                                        len(r["drafts"]["invented_price"])))
     tag = "" if cls["meaningful"] else " [not meaningful: mock model]"

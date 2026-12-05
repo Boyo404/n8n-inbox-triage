@@ -138,6 +138,22 @@ class HandlerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             json.loads(payload["content"][0]["text"])
 
+    def test_no_category_marks_nothing(self):
+        self.state.set_mode("no_category")
+        _, payload = M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "¿Cuánto cuesta el facial?"))
+        self.assertFalse(any(answer_json(payload).values()))
+
+    def test_two_categories(self):
+        self.state.set_mode("two_categories")
+        _, payload = M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "hola"))
+        self.assertEqual(sorted(k for k, v in answer_json(payload).items() if v), ["appointment", "complaint"])
+
+    def test_classifier_modes_leave_other_calls_alone(self):
+        self.state.set_mode("no_category")
+        user = "Local date received: 2026-12-08 (Tuesday)\nMessage:\nquiero pedicure"
+        _, payload = M.handle_messages(self.state, body(EXTRACT_SYSTEM, user))
+        self.assertEqual(answer_json(payload)["service"], "pedicure")
+
     def test_timeout_holds_until_reset_and_never_succeeds(self):
         self.state.set_mode("timeout")
         result = {}

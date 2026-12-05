@@ -163,6 +163,22 @@ class RunOfflineTest(unittest.TestCase):
             data.write_bytes(b'{"id":"hold-001"} \n')
             self.assertFalse(R.check_seal(data, seal))
 
+    def test_classifier_probes(self):
+        probes = {
+            "no_category": {"message_id": "p1", "expect": "MODEL_BAD_OUTPUT", "status": 502,
+                            "body": {"error_code": "MODEL_BAD_OUTPUT"}},
+            "two_categories": {"message_id": "p2", "expect": "complaint", "status": 200, "body": {"label": "complaint"}},
+        }
+        rows = {"p1": {"inbox_errors": [{"error_code": "MODEL_BAD_OUTPUT"}]},
+                "p2": {"inbox_triage": [{"label": "complaint"}]}}
+        self.assertTrue(R.check_probes(probes, rows)["ok"])
+        # the old behaviour: an empty 200 and a sweeper row coded as a timeout
+        probes["no_category"].update(status=200, body="")
+        rows["p1"] = {"inbox_errors": [{"error_code": "MODEL_TIMEOUT"}]}
+        self.assertFalse(R.check_probes(probes, rows)["ok"])
+        rows["p2"]["inbox_triage"].append({"label": "appointment"})
+        self.assertFalse(R.check_probes(probes, rows)["two_categories"]["ok"])
+
     def test_validate_flags_bad_rows(self):
         outside = "ana@" + "outside.invalid"  # split so the leak scanner does not read it as an address
         row = {"id": "dev-001", "split": "dev", "lang": "es",

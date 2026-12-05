@@ -17,6 +17,10 @@ Fault modes (SPEC section 11.2)
                and then answered with a 500, so a late answer can never succeed)
   unavailable  answers 529 overloaded_error to every call
   bad_output   answers 200 with text that is not JSON
+  no_category      classifier calls mark no category and not the fallback (valid JSON)
+  two_categories   classifier calls mark complaint and appointment (valid JSON)
+                   Other calls answer normally in these two modes. They check how the
+                   workflow handles answers a real model can give.
 
 In normal mode the answers come from the deterministic rules in `rules`
 below. They look only at the text the workflow sends to the model and never
@@ -42,7 +46,7 @@ from urllib.parse import parse_qs, urlparse
 
 MOCK_MODELS = ["claude-haiku-4-5", "claude-sonnet-4-5"]
 TIMEOUT_HOLD_SECONDS = 300
-FAULT_MODES = (None, "timeout", "unavailable", "bad_output")
+FAULT_MODES = (None, "timeout", "unavailable", "bad_output", "no_category", "two_categories")
 BAD_OUTPUT_TEXT = "Sure! Here is my answer, but it is not JSON at all."
 
 LABELS = ("appointment", "pricing", "complaint", "spam", "other")
@@ -439,6 +443,10 @@ def handle_messages(state, body, hold_seconds=None):
         return 529, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
     if mode == "bad_output":
         text = BAD_OUTPUT_TEXT
+    elif mode in ("no_category", "two_categories") and record["kind"] == "classify":
+        out = {name: mode == "two_categories" and name in ("complaint", "appointment") for name in LABELS}
+        out["fallback"] = False
+        text = "```json\n" + json.dumps(out) + "\n```"
     else:
         _, text = answer_text(body)
     usage = {"input_tokens": approx_tokens(json.dumps(body, ensure_ascii=False)),
