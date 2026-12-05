@@ -1,4 +1,4 @@
-# arrancar.ps1 - arranca la n8n instalada (2.18.5) con datos propios de este proyecto.
+# arrancar.ps1 - arranca la n8n instalada (2.49.9) con datos propios de este proyecto.
 # Nunca usa ~\.n8n ni herramientas\stack-ia\n8n-ecosystem.config.js.
 # Uso:   powershell -NoProfile -ExecutionPolicy Bypass -File .\arrancar.ps1
 # Abrir: http://127.0.0.1:5680   (detener: Ctrl+C en esta ventana)
@@ -55,6 +55,8 @@ $env:N8N_VERSION_NOTIFICATIONS_ENABLED = 'false'
 $env:N8N_TEMPLATES_ENABLED = 'false'
 $env:N8N_PERSONALIZATION_ENABLED = 'false'
 $env:N8N_HIRING_BANNER_ENABLED = 'false'
+# Sin paquetes comunitarios sin verificar (en 2.49.9 el valor por defecto todavia es true).
+$env:N8N_UNVERIFIED_PACKAGES_ENABLED = 'false'
 
 # Endurecimiento: sin acceso del nodo Code a variables de entorno; archivos solo en la carpeta del proyecto.
 $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = 'true'

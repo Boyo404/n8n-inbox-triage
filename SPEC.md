@@ -18,7 +18,7 @@ An external harness (`eval/run.py`) sends a labeled dataset to the webhook and m
 
 Out of scope: retrieval (RAG), real email or WhatsApp delivery, multi-tenant use, any public deployment.
 
-**Target runtime:** n8n 2.18.5 (`n8n-nodes-base` 2.18.3, `@n8n/n8n-nodes-langchain` 2.18.4). Built and measured on it; it is affected by GHSA-w6f8-8qh4-h3j4 (fixed in 2.49.2), and moving to a fixed version, with the checks in §12 repeated, is pending. Nodes used: Webhook, Respond to Webhook, Code (JavaScript), Guardrails, Text Classifier, Information Extractor, Basic LLM Chain, Anthropic Chat Model, Data table, Error Trigger, Schedule Trigger, Set, IF.
+**Target runtime:** n8n 2.49.9 (`n8n-nodes-base` 2.49.9, `@n8n/n8n-nodes-langchain` 2.49.9), which fixes GHSA-w6f8-8qh4-h3j4. The workflows were built on 2.18.5 and measured again on 2.49.9 on 2026-12-05; behaviour that differs is noted in §9. Nodes used: Webhook, Respond to Webhook, Code (JavaScript), Guardrails, Text Classifier, Information Extractor, Basic LLM Chain, Anthropic Chat Model, Data table, Error Trigger, Schedule Trigger, Set, IF.
 
 ## 2. Workflows
 
@@ -247,9 +247,11 @@ Two layers:
 - **Handled branch.** Validation is done in a Code node. The Guardrails, LLM and Data table nodes use "On Error: Continue (using error output)" into a branch that writes `inbox_errors` and responds with the code. LLM nodes retry on fail: 2 retries, 2 s apart.
 - **Backstop.** The workflow's Error Workflow is `error-handler.json`. It writes `inbox_errors` with `stage = unhandled` and code `INTERNAL`, or `MODEL_TIMEOUT` when the execution was stopped by the workflow timeout.
 
-Timeouts: the Anthropic Chat Model node in 2.18.5 has no timeout option (only max tokens, temperature, top K, top P and thinking). The limit is therefore the workflow setting "Timeout Workflow", set to **60 s**. The harness waits **120 s** per request.
+Timeouts: the Anthropic Chat Model node (2.18.5 and 2.49.9) has no timeout option (only max tokens, temperature, top K, top P and thinking). The limit is therefore the workflow setting "Timeout Workflow", set to **60 s**. The harness waits **120 s** per request.
 
-Measured on 2.18.5: when the timeout cancels an execution, the client gets n8n's own 500 and the Error Workflow does **not** run (`workflow-runner.js` returns early for cancellations). The error workflow therefore also runs a sweeper every 15 s that logs `MODEL_TIMEOUT`, `stage = unhandled`, for in-flight markers older than 75 s. If the model marks no category and not the fallback, the Text Classifier drops the item; a guard node logs it as `MODEL_BAD_OUTPUT` (502). Guardrails stays on "stop workflow": in Sanitize mode it drops failed items instead of routing them to the error output.
+Measured on 2.18.5 and again on 2.49.9: when the timeout cancels an execution, the client gets n8n's own 500 and the Error Workflow does **not** run (`workflow-runner.js` returns early for cancellations). The error workflow therefore also runs a sweeper every 15 s that logs `MODEL_TIMEOUT`, `stage = unhandled`, for in-flight markers older than 75 s. If the model marks no category and not the fallback, the Text Classifier drops the item; a guard node logs it as `MODEL_BAD_OUTPUT` (502). Guardrails stays on "stop workflow": in Sanitize mode it drops failed items instead of routing them to the error output (same code in 2.49.9).
+
+**Case 8 on 2.49.9 (decision pending).** In 2.18.5 a persistent 529 failed the node after its three tries (about 4 s) and was captured as `MODEL_UNAVAILABLE`. In 2.49.9 the LangChain layer retries a 529 itself with exponential backoff (`makeN8nLlmFailedAttemptHandler` no longer stops it): the mock logged 11 calls in the 57 s before the timeout, at 0, 1.4, 1.4, 4.1, 5.3, 9.5, 11.1, 18.7, 25.3, 45.2 and 57.3 s. A persistent outage therefore reaches the 60 s workflow timeout first and ends as n8n's 500 plus a `MODEL_TIMEOUT` row from the sweeper; it is not lost. A short overload now recovers on its own (a 529 lasting 3 s gave a normal 200 in 3.9 s). Whether case 8 should expect this outcome, or the timeout should grow, is open in §12. A parse failure now reads "Model output doesn't fit required format"; the error row maps both wordings to `MODEL_BAD_OUTPUT`.
 
 | # | Code | Trigger | Expected response | Expected rows | Runs in |
 |---|---|---|---|---|---|
@@ -368,7 +370,7 @@ python eval/run.py --validate data/dev.jsonl      # schema, quotas, substrings, 
 
 ### 11.6 CI
 
-GitHub Actions on Linux: the `n8nio/n8n:2.18.5` container plus the mock. The job:
+GitHub Actions on Linux: the `n8nio/n8n:2.49.9` container plus the mock. The job:
 1. imports the workflows and a dummy credential;
 2. publishes the workflows;
 3. waits until the webhooks answer, because activation lags `/healthz` by a few seconds;
@@ -378,11 +380,11 @@ CI never reads the holdout contents beyond `--validate`, which does not print ro
 
 ## 12. Open items (verify before relying on them)
 
-- Resolved on 2.18.5 (2026-12-05): case 1 answers 422 before the workflow (run); a timeout gives n8n's 500 without the Error Workflow (run; see §9); a model answer with no category is caught by the guard, two categories keep the higher-precedence one, and the fallback maps to `other` (run with a forcing mock); the "Custom Regex" option works (run).
-- Case 1 (`INVALID_JSON`) on the pinned version: repeat.
+- Resolved on 2.18.5 and confirmed on 2.49.9 (2026-12-05): case 1 answers 422 before the workflow (run); a timeout gives n8n's 500 without the Error Workflow (run; see §9); a model answer with no category is caught by the guard, two categories keep the higher-precedence one, and the fallback maps to `other` (run with a forcing mock); the "Custom Regex" option works (run).
 - Whether Text Classifier and Information Extractor expose token usage to later nodes. If not, `input_tokens`/`output_tokens` stay null and cost comes only from the proxy log.
 - No officially reserved fictional range for Mexican phone numbers was found. The convention "digits after the area code start with `000`" must be checked **before the dataset is written**: changing it later means rewriting the holdout and breaking the seal.
-- The `n8nio/n8n:2.18.5` image has not been pulled or tested.
+- The `n8nio/n8n:2.49.9` image has not been pulled or tested.
+- Case 8 on 2.49.9: keep the 60 s timeout and expect `MODEL_TIMEOUT` (500 + sweeper row) for a persistent 529, or raise the workflow timeout above the retry budget (not measured to the end; LangChain's default is six retries with randomized exponential backoff, so roughly one to two minutes per node try, with the node's own retries turned off) and keep `MODEL_UNAVAILABLE`. Until decided, the harness keeps the version 1 expectation and reports case 8 as missed.
 - Publishing the exported workflow JSON in a public repository under the n8n Sustainable Use License has not been confirmed with n8n.
 
 ## 13. Changes in version 1.1

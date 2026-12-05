@@ -34,7 +34,13 @@ All four webhooks require the header `X-Inbox-Token` (n8n Header Auth; the secre
 
 Model calls retry twice, 2 s apart. If they still fail, the red branch writes an `inbox_errors` row and answers 502 (`MODEL_UNAVAILABLE`, `MODEL_BAD_OUTPUT`). Anything else stops the execution and the error workflow logs it with `stage = unhandled`.
 
-The workflow timeout is 60 s. In n8n 2.18.5 a timeout cancels the execution, the client gets n8n's own 500, and **the Error Workflow does not run** (`workflow-runner.js` returns early for cancellations; observed on a test instance). To keep that message from being lost, each accepted message writes an `inflight` marker that its execution removes when it ends. Every 15 s the error workflow logs `MODEL_TIMEOUT` for markers older than 75 s.
+The workflow timeout is 60 s. In n8n 2.18.5 and 2.49.9 a timeout cancels the execution, the client gets n8n's own 500, and **the Error Workflow does not run** (`workflow-runner.js` returns early for cancellations; observed on a test instance). To keep that message from being lost, each accepted message writes an `inflight` marker that its execution removes when it ends. Every 15 s the error workflow logs `MODEL_TIMEOUT` for markers older than 75 s.
+
+**What changed on 2.49.9.** Measured on a fresh 2.49.9 instance on 2026-12-05:
+- A model that keeps answering 529 is now retried by LangChain with exponential backoff before the node sees the failure (the mock logged 11 calls in the 57 s before the timeout). A persistent outage therefore hits the 60 s timeout and ends as n8n's 500 plus a `MODEL_TIMEOUT` row, not as a 502 `MODEL_UNAVAILABLE`. Nothing is lost, but the dev case for an unavailable model is reported as missed until the expectation is decided (SPEC section 12). A short overload now heals by itself: a 529 lasting 3 s gave a normal answer in 3.9 s.
+- A parse failure now reads "Model output doesn't fit required format"; the error row maps both wordings to `MODEL_BAD_OUTPUT`.
+- Unchanged: the 422 for broken JSON, the timeout without the Error Workflow, Guardrails dropping failed items in Sanitize mode, the classifier dropping an item with no category, and the 403 without the token.
+- The webhooks answer as soon as n8n is up; on 2.18.5 the first calls got 404 for a few seconds.
 
 ### What the masking protects, and what it does not
 
@@ -46,7 +52,7 @@ Two more limits:
 
 ## Run it locally (mock model, no API key)
 
-Requirements: n8n 2.18.5 and Python 3.10+ (standard library only). n8n 2.18.5 is the version this was built and tested on, and it is temporary: it is affected by a high-severity advisory (GHSA-w6f8-8qh4-h3j4, fixed in 2.49.2). Do not use it with real credentials or with workflows from elsewhere; moving to a fixed version is pending. Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
+Requirements: n8n 2.49.9 and Python 3.10+ (standard library only). The workflows were built on 2.18.5, which is affected by GHSA-w6f8-8qh4-h3j4 (fixed in 2.49.2); do not use 2.18.5. They were measured again on 2.49.9; what changed is under Errors. Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
 
 ```
 python eval/mock_llm.py                                       # terminal 1: mock model on 127.0.0.1:8099
@@ -110,7 +116,7 @@ Development data only: the held-out set has not been run.
 SPEC.md is now version 1.1 and includes these; its §13 lists them.
 
 - **Setup workflow and an `inflight` table.** A new instance has no data tables, so `setup.json` creates them. The `inflight` table is the write-ahead marker that lets the error workflow and the sweeper name the message of an execution that died.
-- **Timeout sweeper.** Added because the Error Workflow does not run on a workflow timeout in 2.18.5 (see Errors).
+- **Timeout sweeper.** Added because the Error Workflow does not run on a workflow timeout (2.18.5 and 2.49.9; see Errors).
 - **Guardrails stays on "stop workflow"**, not "continue (using error output)". In 2.18.5 the Sanitize operation drops failed items instead of routing them to the error output (`Guardrails/actions/execute.js`), which would lose the message. Stopping hands it to the error workflow instead.
 - **Basic LLM Chain** writes the draft paragraph; SPEC section 1 did not list it.
 - **`PHONE_LOCAL`** custom pattern, for 7-digit numbers that the built-in phone pattern misses.

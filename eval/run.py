@@ -607,7 +607,7 @@ def main(argv=None):
     ap.add_argument("--base-url", default="http://127.0.0.1:5680")
     ap.add_argument("--mock-url", default="http://127.0.0.1:8099")
     ap.add_argument("--activation-wait", type=int, default=120)
-    ap.add_argument("--n8n-version", default="2.18.5")
+    ap.add_argument("--n8n-version", default="2.49.9")
     ap.add_argument("--token-file", default=str(DEFAULT_TOKEN_FILE),
                     help="file with the webhook token (INBOX_TRIAGE_TOKEN overrides it)")
     ap.add_argument("--validate", metavar="JSONL")
