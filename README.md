@@ -105,7 +105,9 @@ The timeout case answered n8n's own 500 after 60 s, and the sweeper logged it as
 
 Development data only: the held-out set has not been run.
 
-## Differences from SPEC.md
+## Differences from SPEC version 1
+
+SPEC.md is now version 1.1 and includes these; its §13 lists them.
 
 - **Setup workflow and an `inflight` table.** A new instance has no data tables, so `setup.json` creates them. The `inflight` table is the write-ahead marker that lets the error workflow and the sweeper name the message of an execution that died.
 - **Timeout sweeper.** Added because the Error Workflow does not run on a workflow timeout in 2.18.5 (see Errors).
