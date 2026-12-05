@@ -43,9 +43,18 @@ class MaskingPatternsTest(unittest.TestCase):
             with self.subTest(number=number):
                 self.assertEqual(self.masked("MX_PHONE", "llámame al %s porfa" % number), "llámame al <X> porfa")
 
+    def test_phone_right_after_a_date(self):
+        for text, want in (("el 2026-12-09 55 1234 5678", "el 2026-12-09 <X>"),
+                           ("tel 55 1234 5678 el 2026-12-09", "tel <X> el 2026-12-09"),
+                           ("15.01.2027 222 123 4567", "15.01.2027 <X>")):
+            with self.subTest(text=text):
+                self.assertEqual(self.masked("MX_PHONE", text), want)
+
     def test_mx_phone_leaves_dates_prices_and_times(self):
         for text in ["el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "folio 12345", "el 15/01/2027",
-                     "del 12 al 15 de enero", "a las 10 30 o 11 15", "2026 12 09"]:
+                     "del 12 al 15 de enero", "a las 10 30 o 11 15", "2026 12 09",
+                     # a date followed by an hour (revisor-codigo, finding 45)
+                     "el 2026-12-09 10 am", "2026-12-09 10:30", "el 15.01.2027 10 hrs", "el 15-01-2027 11"]:
             with self.subTest(text=text):
                 self.assertEqual(self.masked("MX_PHONE", text), text)
 
@@ -60,7 +69,9 @@ class MaskingPatternsTest(unittest.TestCase):
     def test_same_results_in_javascript(self):
         """n8n runs these patterns in JavaScript; Python's re must agree on every sample."""
         samples = ["llámame al 222 000 01 37", "55 0000 01 42", "+52 55 12 34 56 78", "5550147", "555-0123",
-                   "el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "2026 12 09", "folio 12345"]
+                   "el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "2026 12 09", "folio 12345",
+                   "el 2026-12-09 10 am", "el 15.01.2027 10 hrs", "tel 55 1234 5678 el 2026-12-09",
+                   "el 2026-12-09 55 1234 5678"]
         script = (
             "const wf=require(process.argv[1]);const n=wf.nodes.find(x=>x.name==='Mask PII');const out={};"
             "for(const r of n.parameters.guardrails.customRegex.regex){const m=r.value.match(/^\/(.*?)\/([gimusy]*)$/);"
