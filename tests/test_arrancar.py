@@ -15,11 +15,11 @@ SCRIPT = os.path.join(ROOT, "arrancar.ps1")
 POWERSHELL = shutil.which("powershell")
 
 
-def run(n8n_args, data_dir):
+def run(n8n_args, data_dir, cwd=None):
     quoted = ",".join("'%s'" % a.replace("'", "''") for a in n8n_args)
     command = "& '%s' -DataDir '%s' -Port 5699 -N8nArgs @(%s)" % (SCRIPT, data_dir, quoted)
     return subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, timeout=60, cwd=cwd)
 
 
 @unittest.skipUnless(POWERSHELL, "PowerShell is not available")
@@ -30,10 +30,10 @@ class ArrancarAllowListTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def assertRefused(self, n8n_args, data_dir=None):
+    def assertRefused(self, n8n_args, data_dir=None, reason="arrancar.ps1:"):
         res = run(n8n_args, data_dir or self.tmp)
         self.assertNotEqual(res.returncode, 0, res.stdout)
-        self.assertIn("arrancar.ps1:", res.stdout + res.stderr)
+        self.assertIn(reason, res.stdout + res.stderr)
 
     def test_command_outside_the_list(self):
         self.assertRefused(["--version"])
@@ -48,8 +48,34 @@ class ArrancarAllowListTest(unittest.TestCase):
             with self.subTest(args=args):
                 self.assertRefused(args)
 
+    # n8n keeps its data in <DataDir>\.n8n, so both the home folder and ~\.n8n must be refused.
+    # The command is one the script refuses anyway (--version), so n8n never starts and nothing is
+    # created in the home folder; the assertion checks that the folder is the reason given.
     def test_old_n8n_folder(self):
-        self.assertRefused(["list:workflow"], data_dir=os.path.join(os.path.expanduser("~"), ".n8n"))
+        self.assertRefused(["--version"], data_dir=os.path.join(os.path.expanduser("~"), ".n8n"),
+                           reason="-DataDir no puede")
+
+    def test_home_folder(self):
+        home = os.path.expanduser("~")
+        for data_dir in (home, home + os.sep, home.upper()):
+            with self.subTest(data_dir=data_dir):
+                self.assertRefused(["--version"], data_dir=data_dir, reason="-DataDir no puede")
+
+    def test_relative_path_from_the_home_folder(self):
+        res = run(["--version"], ".", cwd=os.path.expanduser("~"))
+        self.assertIn("-DataDir no puede", res.stdout + res.stderr)
+
+    def test_relative_path_after_set_location(self):
+        # Inside an open PowerShell session, Set-Location changes the PowerShell location but not the
+        # .NET current directory; "." must still resolve to the home folder.
+        command = "Set-Location $HOME; & '%s' -DataDir '.' -Port 5699 -N8nArgs @('--version')" % SCRIPT
+        res = subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+                             capture_output=True, text=True, timeout=60, cwd=self.tmp)
+        self.assertIn("-DataDir no puede", res.stdout + res.stderr)
+
+    def test_other_folders_are_not_refused_for_the_folder(self):
+        res = run(["--version"], self.tmp)
+        self.assertNotIn("-DataDir no puede", res.stdout + res.stderr)
 
 
 if __name__ == "__main__":

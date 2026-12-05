@@ -16,6 +16,17 @@ $ErrorActionPreference = 'Stop'
 
 # Barandal (no frontera): solo los comandos de n8n que usa el proyecto, nunca --decrypted,
 # y nunca la carpeta vieja ~\.n8n. Quien corre el script tambien puede llamar a n8n.cmd directo.
+# n8n guarda sus datos en <DataDir>\.n8n: con -DataDir igual a la carpeta personal usaria ~\.n8n,
+# la instalacion vieja (clave expuesta). Se rechazan la carpeta personal y ~\.n8n. Va primero, antes
+# de crear nada.
+# Ruta resuelta como la ve PowerShell (Set-Location no cambia el directorio de .NET).
+$normal = { param($p) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p).TrimEnd('\', '/') }
+$inicio = & $normal $HOME
+$datos = & $normal $DataDir
+if ($datos -ieq $inicio -or $datos -ieq (& $normal (Join-Path $HOME '.n8n'))) {
+    Write-Output "arrancar.ps1: -DataDir no puede ser la carpeta personal ni ~\.n8n (n8n usaria ~\.n8n, la instalacion vieja)."
+    exit 2
+}
 $permitidos = @('start', 'import:workflow', 'import:credentials', 'publish:workflow',
                 'unpublish:workflow', 'list:workflow', 'export:workflow')
 if ($N8nArgs.Count -eq 0 -or $permitidos -notcontains $N8nArgs[0]) {
@@ -24,11 +35,6 @@ if ($N8nArgs.Count -eq 0 -or $permitidos -notcontains $N8nArgs[0]) {
 }
 if ($N8nArgs | Where-Object { $_ -match '(?i)decrypted' }) {
     Write-Output "arrancar.ps1: --decrypted no se permite (escribiria las credenciales en claro)."
-    exit 2
-}
-$viejo = Join-Path $HOME '.n8n'
-if ([IO.Path]::GetFullPath($DataDir).TrimEnd('\') -ieq [IO.Path]::GetFullPath($viejo).TrimEnd('\')) {
-    Write-Output "arrancar.ps1: -DataDir no puede ser $viejo (instalacion vieja, clave expuesta)."
     exit 2
 }
 
