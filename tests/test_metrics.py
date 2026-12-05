@@ -191,6 +191,15 @@ class RunOfflineTest(unittest.TestCase):
         rows["p2"]["inbox_triage"].append({"label": "appointment"})
         self.assertFalse(R.check_probes(probes, rows)["two_categories"]["ok"])
 
+    def test_rejected_probe_expects_502_unavailable(self):
+        probes = {"rejected": {"message_id": "p3", "expect": "MODEL_UNAVAILABLE", "status": 502,
+                               "body": {"error_code": "MODEL_UNAVAILABLE"}}}
+        rows = {"p3": {"inbox_errors": [{"error_code": "MODEL_UNAVAILABLE"}]}}
+        self.assertTrue(R.check_probes(probes, rows)["ok"])
+        rows["p3"] = {"inbox_errors": [{"error_code": "MODEL_BAD_OUTPUT"}]}
+        self.assertFalse(R.check_probes(probes, rows)["ok"])
+        self.assertIn(("rejected", "MODEL_UNAVAILABLE"), R.PROBES)
+
     def test_validate_flags_bad_rows(self):
         outside = "ana@" + "outside.invalid"  # split so the leak scanner does not read it as an address
         row = {"id": "dev-001", "split": "dev", "lang": "es",

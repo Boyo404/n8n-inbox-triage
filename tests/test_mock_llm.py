@@ -131,6 +131,13 @@ class HandlerTest(unittest.TestCase):
         self.assertEqual(status, 529)
         self.assertEqual(payload["error"]["type"], "overloaded_error")
 
+    def test_rejected_is_a_400_that_n8n_does_not_retry(self):
+        self.state.set_mode("rejected")
+        status, payload = M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "hola"))
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["error"]["type"], "invalid_request_error")
+        self.assertNotIn("model", payload["error"]["message"].lower())  # n8n reads that as "model not found"
+
     def test_bad_output_is_not_json(self):
         self.state.set_mode("bad_output")
         status, payload = M.handle_messages(self.state, body(CLASSIFY_SYSTEM, "hola"))

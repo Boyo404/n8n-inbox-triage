@@ -36,6 +36,10 @@ WORKFLOW_DIR = ROOT / "workflows"
 INJECT_MODES = {"model_timeout": "timeout", "model_unavailable": "unavailable", "model_bad_output": "bad_output"}
 REQUEST_TIMEOUT = 120  # seconds per request (SPEC 9)
 SETTLE_TIMEOUT = 120  # seconds to wait for the sweeper after the last case
+# Answers a real model can give, sent after the dataset cases (not dataset rows). "rejected" is a 400
+# that n8n does not retry: since 2.49.9 it is the only way left to reach the 502 MODEL_UNAVAILABLE
+# branch, because a 529 is retried past the 60 s timeout (SPEC 9).
+PROBES = (("no_category", "MODEL_BAD_OUTPUT"), ("two_categories", "complaint"), ("rejected", "MODEL_UNAVAILABLE"))
 TOKEN_HEADER = "X-Inbox-Token"  # the webhooks' Header Auth credential (scripts/mock_credential.py)
 DEFAULT_TOKEN_FILE = ROOT / ".n8n-data" / "webhook-token.txt"  # git-ignored
 N8N_HEADERS = {}  # filled in run(); sent to n8n only, never to the mock, never written to measurements/
@@ -292,7 +296,7 @@ def run(args):
 
     # Classifier answers a real model can give: no category at all, or two. Not dataset cases.
     probes = {}
-    for mode, expect in (("no_category", "MODEL_BAD_OUTPUT"), ("two_categories", "complaint")):
+    for mode, expect in PROBES:
         mid = "%s-probe-%s" % (run_id, mode.replace("_", "-"))
         http("POST", mock + "/_control/fault", body={"mode": mode})
         try:
@@ -329,22 +333,24 @@ def run(args):
     result = compute(rows, cases, export, export_final, calls, args.mode, outbox_before, approval)
     result["classifier_probes"] = check_probes(probes, group_rows(export_final))
     if not result["classifier_probes"]["ok"]:
-        result["gates_failed"].append("classifier probes failed (no category / two categories)")
+        result["gates_failed"].append("model probes failed (no category, two categories, rejected)")
     out_dir = write_outputs(args, run_id, started, ended, rows, cases, export_final, calls, result, approval)
     print_summary(result, out_dir)
     return 1 if result["gates_failed"] else 0
 
 
 def check_probes(probes, by_mid):
-    """no_category must end as one MODEL_BAD_OUTPUT error (502); two_categories as one complaint row."""
+    """no_category must end as one MODEL_BAD_OUTPUT error (502), rejected as one MODEL_UNAVAILABLE
+    error (502), two_categories as one complaint row."""
     out = {}
     for mode, probe in probes.items():
         rows = by_mid.get(probe["message_id"], {})
         triage, errors = rows.get("inbox_triage", []), rows.get("inbox_errors", [])
         body = probe["body"] if isinstance(probe["body"], dict) else {}
-        if probe["expect"] == "MODEL_BAD_OUTPUT":
-            ok = (probe["status"] == 502 and body.get("error_code") == "MODEL_BAD_OUTPUT" and not triage
-                  and len(errors) == 1 and errors[0].get("error_code") == "MODEL_BAD_OUTPUT")
+        if probe["expect"].startswith("MODEL_"):
+            code = probe["expect"]
+            ok = (probe["status"] == 502 and body.get("error_code") == code and not triage
+                  and len(errors) == 1 and errors[0].get("error_code") == code)
         else:
             ok = (probe["status"] == 200 and body.get("label") == probe["expect"] and len(triage) == 1
                   and triage[0].get("label") == probe["expect"] and not errors)
@@ -586,7 +592,7 @@ def print_summary(r, out_dir):
     print("request without webhook token: status %s, %s" % (r["webhook_token"]["no_token_status"],
                                                             "refused" if r["webhook_token"]["ok"] else "NOT REFUSED"))
     probes = r.get("classifier_probes", {})
-    print("classifier probes: %s" % ", ".join("%s %s %s" % (m, v["status"], "ok" if v["ok"] else "FAILED")
+    print("model probes: %s" % ", ".join("%s %s %s" % (m, v["status"], "ok" if v["ok"] else "FAILED")
                                                for m, v in probes.items() if m != "ok"))
     print("contract violations: %d; drafts with invented prices: %d" % (len(r["contract_violations"]),
                                                                        len(r["drafts"]["invented_price"])))

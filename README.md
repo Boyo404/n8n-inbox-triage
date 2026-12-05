@@ -38,6 +38,7 @@ The workflow timeout is 60 s. In n8n 2.18.5 and 2.49.9 a timeout cancels the exe
 
 **What changed on 2.49.9.** Measured on a fresh 2.49.9 instance on 2026-12-05:
 - A model that keeps answering 529 is now retried by LangChain with exponential backoff before the node sees the failure (the mock logged 11 calls in the 57 s before the timeout). A persistent outage therefore hits the 60 s timeout and ends as n8n's 500 plus a `MODEL_TIMEOUT` row, not as a 502 `MODEL_UNAVAILABLE`. Nothing is lost. Decision of 2026-12-05: the 60 s limit stays, and a model that keeps answering 529 is expected to end as `MODEL_TIMEOUT`; the harness maps the unavailable-model case to that outcome (SPEC section 9). A short overload now heals by itself: a 529 lasting 3 s gave a normal answer in 3.9 s.
+- The 502 `MODEL_UNAVAILABLE` branch is still reached by model errors that n8n does not retry. Every harness run checks it with a mock that answers 400 to every call: three tries, then a 502 and one error row.
 - A parse failure now reads "Model output doesn't fit required format"; the error row maps both wordings to `MODEL_BAD_OUTPUT`.
 - Unchanged: the 422 for broken JSON, the timeout without the Error Workflow, Guardrails dropping failed items in Sanitize mode, the classifier dropping an item with no category, and the 403 without the token.
 - The webhooks answer as soon as n8n is up; on 2.18.5 the first calls got 404 for a few seconds.

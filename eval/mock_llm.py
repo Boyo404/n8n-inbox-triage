@@ -17,6 +17,8 @@ Fault modes (SPEC section 11.2)
                and then answered with a 500, so a late answer can never succeed)
   unavailable  answers 529 overloaded_error to every call
   bad_output   answers 200 with text that is not JSON
+  rejected     answers 400 invalid_request_error to every call. n8n does not retry 4xx
+               answers (STATUS_NO_RETRY), so this reaches the node's error output.
   no_category      classifier calls mark no category and not the fallback (valid JSON)
   two_categories   classifier calls mark complaint and appointment (valid JSON)
                    Other calls answer normally in these two modes. They check how the
@@ -46,7 +48,7 @@ from urllib.parse import parse_qs, urlparse
 
 MOCK_MODELS = ["claude-haiku-4-5", "claude-sonnet-4-5"]
 TIMEOUT_HOLD_SECONDS = 300
-FAULT_MODES = (None, "timeout", "unavailable", "bad_output", "no_category", "two_categories")
+FAULT_MODES = (None, "timeout", "unavailable", "bad_output", "no_category", "two_categories", "rejected")
 BAD_OUTPUT_TEXT = "Sure! Here is my answer, but it is not JSON at all."
 
 LABELS = ("appointment", "pricing", "complaint", "spam", "other")
@@ -441,6 +443,9 @@ def handle_messages(state, body, hold_seconds=None):
     if mode == "unavailable":
         state.log(record)
         return 529, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    if mode == "rejected":
+        state.log(record)
+        return 400, {"type": "error", "error": {"type": "invalid_request_error", "message": "mock: request rejected"}}
     if mode == "bad_output":
         text = BAD_OUTPUT_TEXT
     elif mode in ("no_category", "two_categories") and record["kind"] == "classify":
