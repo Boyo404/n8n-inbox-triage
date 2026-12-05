@@ -94,20 +94,20 @@ In normal mode it answers with simple keyword rules. They never open the dataset
 
 ## Results so far
 
-One run: the 60 development cases against the mock model, from a fresh n8n 2.18.5 instance (`measurements/2026-12-05_dev_mock_mock-auth/`). It tests the plumbing, not the model.
+The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
 
-| Check | Result |
-|---|---|
-| Accepted messages that ended nowhere (lost) | 0 of 59 (the 60th case is invalid JSON, rejected by n8n before the workflow) |
-| Messages in more than one place | 0 |
-| Planted contact and payment values that leaked | 0 of 10, checked in the four tables, every webhook response and all 155 model request bodies |
-| Failure cases captured as SPEC section 9 says | 10 of 10 (model faults run only against the mock) |
-| Classifier answers with no category / two categories | 502 `MODEL_BAD_OUTPUT` / one `complaint` row, as expected |
-| Request without the webhook token | 403, no row |
-| Outbox rows without an approval call | 0; double approval, one after the other and at the same moment, gave one outbox row and a 409 |
-| Contract violations in responses | 0 |
+| Check | 2.49.9 | 2.18.5 |
+|---|---|---|
+| Accepted messages that ended nowhere (lost) | 0 of 59 | 0 of 59 |
+| Messages in more than one place | 0 | 0 |
+| Planted contact and payment values that leaked (tables, responses, model request bodies) | 0 of 10, 162 model calls checked | 0 of 10, 155 model calls checked |
+| Failure cases captured as SPEC section 9 says | **9 of 10**: the unavailable-model case ends as `MODEL_TIMEOUT` (see Errors) | 10 of 10 |
+| Classifier answers with no category / two categories | 502 `MODEL_BAD_OUTPUT` / one `complaint` row | same |
+| Request without the webhook token | 403, no row | same |
+| Double approval, sequential and simultaneous | one outbox row and a 409 | same |
+| Contract violations in responses | 0 | 0 |
 
-The timeout case answered n8n's own 500 after 60 s, and the sweeper logged it as `MODEL_TIMEOUT` 76 s after it started (markers count as stale after 75 s and the sweep runs every 15 s). Classification and extraction scores from this run are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case answered n8n's own 500 after 60 s and the sweeper logged it as `MODEL_TIMEOUT` 81 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
 
 Development data only: the held-out set has not been run.
 
