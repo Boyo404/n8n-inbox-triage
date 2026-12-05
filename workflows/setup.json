@@ -115,6 +115,10 @@
             {
               "name": "triaged_at",
               "type": "string"
+            },
+            {
+              "name": "decision_execution",
+              "type": "string"
             }
           ]
         },

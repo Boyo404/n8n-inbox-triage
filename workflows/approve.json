@@ -164,7 +164,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const req = $('Approval request').first().json;\nreturn [{ json: { reply_status: req.decision === 'approve' ? 'approved' : 'rejected' } }];\n"
+        "jsCode": "// The update only matches a row that is still pending, and it stamps this execution's id.\n// Two approvals that arrive together both pass \"Decide\"; only one stamp survives.\nconst req = $('Approval request').first().json;\nreturn [{ json: { reply_status: req.decision === 'approve' ? 'approved' : 'rejected', decision_execution: String($execution.id) } }];\n"
       }
     },
     {
@@ -191,6 +191,11 @@
               "keyName": "message_id",
               "condition": "eq",
               "keyValue": "={{ $('Approval request').first().json.message_id }}"
+            },
+            {
+              "keyName": "reply_status",
+              "condition": "eq",
+              "keyValue": "pending_approval"
             }
           ]
         },
@@ -201,6 +206,54 @@
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ccf80c12-673a-5ee4-bb63-b27981d1525e",
+      "name": "Won the update?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1650,
+        150
+      ],
+      "parameters": {
+        "jsCode": "// The data table returns the row after the update. If it carries another execution's stamp\n// (or nothing came back), another approval got there first: 409, and no outbox row.\nconst req = $('Approval request').first().json;\nconst row = $input.first().json;\nif (row.decision_execution === String($execution.id)) return [{ json: { ok: true } }];\nreturn [{ json: { ok: false, http_status: 409, response: { status: 'conflict', message_id: req.message_id } } }];\n"
+      }
+    },
+    {
+      "id": "3761d3b0-4a0b-524d-ad09-7e46063fda58",
+      "name": "Decided here?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        150
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2d0a5fbf-f945-5437-8bd0-51aaf9e0b82d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
         },
         "options": {}
       }
@@ -426,7 +479,36 @@
       "main": [
         [
           {
+            "node": "Won the update?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Won the update?": {
+      "main": [
+        [
+          {
+            "node": "Decided here?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decided here?": {
+      "main": [
+        [
+          {
             "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond refused",
             "type": "main",
             "index": 0
           }

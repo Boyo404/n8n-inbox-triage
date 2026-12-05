@@ -51,5 +51,23 @@ class DuplicateResponseTest(unittest.TestCase):
                                     input=[{**self.ROW, "alert": 0}])[0]["alert"], False)
 
 
+@unittest.skipUnless(NODE, "node is not installed")
+class ApprovalRaceTest(unittest.TestCase):
+    REQ = {"Approval request": [{"message_id": "m1", "decision": "approve", "approver": "a"}]}
+
+    def won(self, row, execution_id="7"):
+        return run_code_node("approve.json", "Won the update?", input=[row], nodes=self.REQ, executionId=execution_id)[0]
+
+    def test_own_stamp_wins(self):
+        self.assertEqual(self.won({"id": 1, "reply_status": "approved", "decision_execution": "7"}), {"ok": True})
+
+    def test_other_stamp_or_no_row_is_409(self):
+        for row in ({"id": 1, "reply_status": "approved", "decision_execution": "8"}, {}):
+            with self.subTest(row=row):
+                out = self.won(row)
+                self.assertFalse(out["ok"])
+                self.assertEqual(out["http_status"], 409)
+
+
 if __name__ == "__main__":
     unittest.main()
