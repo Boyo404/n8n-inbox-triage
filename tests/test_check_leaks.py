@@ -43,6 +43,31 @@ class PinDataTest(unittest.TestCase):
         self.assertFalse(C.PINDATA_ADDED.search('+  "pinData": {},'))
         self.assertFalse(C.PINDATA_ADDED.search('-  "pinData": {'))
 
+    def test_history_single_line_export(self):
+        # n8n can export a whole workflow on one line
+        self.assertTrue(C.PINDATA_ADDED.search('+{"name":"x","nodes":[],"pinData":{"Webhook":[{"json":{}}]},"tags":[]}'))
+        self.assertTrue(C.PINDATA_ADDED.search('+{"name":"x","pinData": { "Webhook": []}}'))
+        self.assertFalse(C.PINDATA_ADDED.search('+{"name":"x","nodes":[],"pinData":{},"tags":[]}'))
+        self.assertFalse(C.PINDATA_ADDED.search('+{"name":"x","pinData": { }}'))
+        self.assertFalse(C.PINDATA_ADDED.search(' {"name":"x","pinData":{"Webhook":[]}}'))
+
+
+class PinDataHistoryTest(unittest.TestCase):
+    PATCH = [
+        "diff --git a/tests/test_x.py b/tests/test_x.py",
+        "+++ b/tests/test_x.py",
+        "+        self.assertTrue(C.PINDATA_ADDED.search('+  \"pinData\": {'))",
+        "diff --git a/workflows/a.json b/workflows/a.json",
+        "+++ b/workflows/a.json",
+        '+{"name":"a","pinData":{"Webhook":[{"json":{}}]}}',
+        "diff --git a/workflows/b.json b/workflows/b.json",
+        "+++ b/workflows/b.json",
+        '+  "pinData": {},',
+    ]
+
+    def test_only_json_files_count(self):
+        self.assertEqual(C.pindata_in_patch(self.PATCH), ["workflows/a.json"])
+
 
 if __name__ == "__main__":
     unittest.main()

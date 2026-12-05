@@ -85,8 +85,9 @@ MODEL_TRAILERS = re.compile(
 )
 
 # Pinned test data in an exported workflow ("pinData" with content) ships whatever was pinned,
-# often real request bodies. An added patch line that opens it without closing it is non-empty.
-PINDATA_ADDED = re.compile(r'^\+\s*"pinData"\s*:\s*\{\s*$')
+# often real request bodies. An added patch line where "pinData": { is not followed by } is non-empty,
+# whether the export is indented over many lines or written on one.
+PINDATA_ADDED = re.compile(r'^\+.*"pinData"\s*:\s*\{(?!\s*\})')
 
 
 def fold(text):
@@ -174,6 +175,20 @@ def scan_tree(root, terms=()):
     return findings + scan_pindata(root)
 
 
+def pindata_in_patch(lines):
+    """.json files in a patch that get a non-empty pinData added (workflow exports)."""
+    hits, patch_file = [], None
+    for line in lines:
+        if line.startswith("diff --git "):
+            patch_file = None
+        elif line.startswith("+++ "):
+            patch_file = line[6:] if line.startswith("+++ b/") else None
+        elif patch_file and patch_file.endswith(".json") and PINDATA_ADDED.search(line):
+            if patch_file not in hits:
+                hits.append(patch_file)
+    return hits
+
+
 def scan_pindata(root):
     """Exported workflows in workflows/ must have an empty pinData."""
     findings = []
@@ -238,12 +253,16 @@ def scan_history(root, terms=(), name=EXPECTED_NAME, email=EXPECTED_EMAIL):
     excludes = [":(exclude)" + f for f in sorted(SKIP_FILES)]
     patches = git(root, "log", "--all", "-p", "--no-color", "--format=commit %H", "--", ".", *excludes)
     current = "history"
+    patch_file = None
     for line in patches.stdout.decode("utf-8", errors="replace").splitlines():
         if line.startswith("commit ") and len(line) == 47:
             current = "commit " + line[7:17] + " patch"
+            patch_file = None
             continue
-        if PINDATA_ADDED.search(line):
-            findings.append((current, "pinData", "non-empty pinData added"))
+        if line.startswith("+++ "):
+            patch_file = line[6:] if line.startswith("+++ b/") else None
+        elif patch_file and patch_file.endswith(".json") and PINDATA_ADDED.search(line):
+            findings.append((current + " " + patch_file, "pinData", "non-empty pinData added"))
         findings += scan_text(line, current, terms)
     return findings, commits
 
