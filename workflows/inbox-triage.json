@@ -142,7 +142,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Same body as the first answer, with duplicate: true (SPEC 3.2). Nothing new is written.\nconst row = $input.first().json;\nreturn [{\n  json: {\n    status: 'triaged',\n    message_id: row.message_id,\n    label: row.label,\n    fields: { customer_name: row.customer_name, requested_date: row.requested_date, service: row.service },\n    alert: row.alert === true,\n    reply_status: row.reply_status,\n    duplicate: true,\n  },\n}];\n"
+        "jsCode": "// Same body as the first answer, with duplicate: true (SPEC 3.2). Nothing new is written.\nconst row = $input.first().json;\nreturn [{\n  json: {\n    status: 'triaged',\n    message_id: row.message_id,\n    label: row.label,\n    fields: { customer_name: row.customer_name, requested_date: row.requested_date, service: row.service },\n    alert: [true, 1, '1', 'true'].includes(row.alert), // the database may return a boolean as 1\n    reply_status: row.reply_status,\n    duplicate: true,\n  },\n}];\n"
       }
     },
     {
