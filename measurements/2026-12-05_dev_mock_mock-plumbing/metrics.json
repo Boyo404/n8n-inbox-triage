@@ -211,8 +211,8 @@
   "latency_s": {
     "meaningful": false,
     "n": 50,
-    "p50": 0.1497,
-    "p95": 0.1749
+    "p50": 0.128,
+    "p95": 0.1561
   },
   "cost": {
     "computed": false,
@@ -230,7 +230,7 @@
     "second_status": 409,
     "spam_status": 409,
     "unknown_status": 404,
-    "target": "r20261205T190752Z-m-dev-001",
+    "target": "r20261205T200543Z-m-dev-001",
     "ok": true
   },
   "contract_violations": [],

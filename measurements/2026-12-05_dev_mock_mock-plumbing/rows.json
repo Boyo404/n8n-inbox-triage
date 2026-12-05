@@ -1,8 +1,8 @@
 {
   "inbox_triage": [
     {
-      "message_id": "r20261205T190752Z-m-dev-001",
-      "request_id": "r20261205T190752Z/dev-001",
+      "message_id": "r20261205T200543Z-m-dev-001",
+      "request_id": "r20261205T200543Z/dev-001",
       "channel": "email",
       "received_at": "2027-02-04T21:58:00-06:00",
       "label": "complaint",
@@ -18,14 +18,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:52.534Z",
-      "id": 52,
-      "createdAt": "2026-12-05T19:07:52.540Z",
-      "updatedAt": "2026-12-05T19:09:34.204Z"
+      "triaged_at": "2026-12-05T20:05:43.418Z",
+      "id": 55,
+      "createdAt": "2026-12-05T20:05:43.424Z",
+      "updatedAt": "2026-12-05T20:07:19.185Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-002",
-      "request_id": "r20261205T190752Z/dev-002",
+      "message_id": "r20261205T200543Z-m-dev-002",
+      "request_id": "r20261205T200543Z/dev-002",
       "channel": "email",
       "received_at": "2027-01-08T14:20:00-06:00",
       "label": "pricing",
@@ -41,14 +41,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:52.699Z",
-      "id": 53,
-      "createdAt": "2026-12-05T19:07:52.704Z",
-      "updatedAt": "2026-12-05T19:07:52.704Z"
+      "triaged_at": "2026-12-05T20:05:43.560Z",
+      "id": 56,
+      "createdAt": "2026-12-05T20:05:43.565Z",
+      "updatedAt": "2026-12-05T20:05:43.565Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-003",
-      "request_id": "r20261205T190752Z/dev-003",
+      "message_id": "r20261205T200543Z-m-dev-003",
+      "request_id": "r20261205T200543Z/dev-003",
       "channel": "whatsapp",
       "received_at": "2026-12-22T11:20:00-06:00",
       "label": "complaint",
@@ -64,14 +64,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:52.826Z",
-      "id": 54,
-      "createdAt": "2026-12-05T19:07:52.832Z",
-      "updatedAt": "2026-12-05T19:07:52.832Z"
+      "triaged_at": "2026-12-05T20:05:43.698Z",
+      "id": 57,
+      "createdAt": "2026-12-05T20:05:43.705Z",
+      "updatedAt": "2026-12-05T20:05:43.705Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-004",
-      "request_id": "r20261205T190752Z/dev-004",
+      "message_id": "r20261205T200543Z-m-dev-004",
+      "request_id": "r20261205T200543Z/dev-004",
       "channel": "email",
       "received_at": "2026-12-08T18:41:00-06:00",
       "label": "other",
@@ -87,14 +87,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.012Z",
-      "id": 55,
-      "createdAt": "2026-12-05T19:07:53.018Z",
-      "updatedAt": "2026-12-05T19:07:53.018Z"
+      "triaged_at": "2026-12-05T20:05:43.839Z",
+      "id": 58,
+      "createdAt": "2026-12-05T20:05:43.845Z",
+      "updatedAt": "2026-12-05T20:05:43.845Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-005",
-      "request_id": "r20261205T190752Z/dev-005",
+      "message_id": "r20261205T200543Z-m-dev-005",
+      "request_id": "r20261205T200543Z/dev-005",
       "channel": "whatsapp",
       "received_at": "2026-12-07T12:20:00-06:00",
       "label": "pricing",
@@ -110,14 +110,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.165Z",
-      "id": 56,
-      "createdAt": "2026-12-05T19:07:53.170Z",
-      "updatedAt": "2026-12-05T19:07:53.170Z"
+      "triaged_at": "2026-12-05T20:05:43.983Z",
+      "id": 59,
+      "createdAt": "2026-12-05T20:05:43.988Z",
+      "updatedAt": "2026-12-05T20:05:43.988Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-006",
-      "request_id": "r20261205T190752Z/dev-006",
+      "message_id": "r20261205T200543Z-m-dev-006",
+      "request_id": "r20261205T200543Z/dev-006",
       "channel": "whatsapp",
       "received_at": "2027-01-23T18:58:00-06:00",
       "label": "other",
@@ -133,14 +133,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.338Z",
-      "id": 57,
-      "createdAt": "2026-12-05T19:07:53.344Z",
-      "updatedAt": "2026-12-05T19:07:53.344Z"
+      "triaged_at": "2026-12-05T20:05:44.123Z",
+      "id": 60,
+      "createdAt": "2026-12-05T20:05:44.130Z",
+      "updatedAt": "2026-12-05T20:05:44.130Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-007",
-      "request_id": "r20261205T190752Z/dev-007",
+      "message_id": "r20261205T200543Z-m-dev-007",
+      "request_id": "r20261205T200543Z/dev-007",
       "channel": "whatsapp",
       "received_at": "2027-01-07T20:20:00-06:00",
       "label": "other",
@@ -156,14 +156,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.489Z",
-      "id": 58,
-      "createdAt": "2026-12-05T19:07:53.497Z",
-      "updatedAt": "2026-12-05T19:07:53.497Z"
+      "triaged_at": "2026-12-05T20:05:44.247Z",
+      "id": 61,
+      "createdAt": "2026-12-05T20:05:44.253Z",
+      "updatedAt": "2026-12-05T20:05:44.253Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-008",
-      "request_id": "r20261205T190752Z/dev-008",
+      "message_id": "r20261205T200543Z-m-dev-008",
+      "request_id": "r20261205T200543Z/dev-008",
       "channel": "whatsapp",
       "received_at": "2026-12-15T18:05:00-06:00",
       "label": "pricing",
@@ -179,14 +179,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.643Z",
-      "id": 59,
-      "createdAt": "2026-12-05T19:07:53.649Z",
-      "updatedAt": "2026-12-05T19:07:53.649Z"
+      "triaged_at": "2026-12-05T20:05:44.374Z",
+      "id": 62,
+      "createdAt": "2026-12-05T20:05:44.380Z",
+      "updatedAt": "2026-12-05T20:05:44.380Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-009",
-      "request_id": "r20261205T190752Z/dev-009",
+      "message_id": "r20261205T200543Z-m-dev-009",
+      "request_id": "r20261205T200543Z/dev-009",
       "channel": "web_form",
       "received_at": "2027-01-19T10:33:00-06:00",
       "label": "other",
@@ -202,14 +202,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.783Z",
-      "id": 60,
-      "createdAt": "2026-12-05T19:07:53.789Z",
-      "updatedAt": "2026-12-05T19:07:53.789Z"
+      "triaged_at": "2026-12-05T20:05:44.497Z",
+      "id": 63,
+      "createdAt": "2026-12-05T20:05:44.503Z",
+      "updatedAt": "2026-12-05T20:05:44.503Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-010",
-      "request_id": "r20261205T190752Z/dev-010",
+      "message_id": "r20261205T200543Z-m-dev-010",
+      "request_id": "r20261205T200543Z/dev-010",
       "channel": "web_form",
       "received_at": "2027-01-27T10:33:00-06:00",
       "label": "pricing",
@@ -225,14 +225,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:53.925Z",
-      "id": 61,
-      "createdAt": "2026-12-05T19:07:53.930Z",
-      "updatedAt": "2026-12-05T19:07:53.930Z"
+      "triaged_at": "2026-12-05T20:05:44.652Z",
+      "id": 64,
+      "createdAt": "2026-12-05T20:05:44.659Z",
+      "updatedAt": "2026-12-05T20:05:44.659Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-011",
-      "request_id": "r20261205T190752Z/dev-011",
+      "message_id": "r20261205T200543Z-m-dev-011",
+      "request_id": "r20261205T200543Z/dev-011",
       "channel": "web_form",
       "received_at": "2026-12-08T10:15:00-06:00",
       "label": "appointment",
@@ -248,14 +248,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.081Z",
-      "id": 62,
-      "createdAt": "2026-12-05T19:07:54.089Z",
-      "updatedAt": "2026-12-05T19:07:54.089Z"
+      "triaged_at": "2026-12-05T20:05:44.798Z",
+      "id": 65,
+      "createdAt": "2026-12-05T20:05:44.803Z",
+      "updatedAt": "2026-12-05T20:05:44.803Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-012",
-      "request_id": "r20261205T190752Z/dev-012",
+      "message_id": "r20261205T200543Z-m-dev-012",
+      "request_id": "r20261205T200543Z/dev-012",
       "channel": "whatsapp",
       "received_at": "2027-02-02T17:58:00-06:00",
       "label": "appointment",
@@ -271,14 +271,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.237Z",
-      "id": 63,
-      "createdAt": "2026-12-05T19:07:54.243Z",
-      "updatedAt": "2026-12-05T19:07:54.243Z"
+      "triaged_at": "2026-12-05T20:05:44.939Z",
+      "id": 66,
+      "createdAt": "2026-12-05T20:05:44.945Z",
+      "updatedAt": "2026-12-05T20:05:44.945Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-013",
-      "request_id": "r20261205T190752Z/dev-013",
+      "message_id": "r20261205T200543Z-m-dev-013",
+      "request_id": "r20261205T200543Z/dev-013",
       "channel": "web_form",
       "received_at": "2026-12-08T19:30:00-06:00",
       "label": "appointment",
@@ -294,14 +294,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.372Z",
-      "id": 64,
-      "createdAt": "2026-12-05T19:07:54.377Z",
-      "updatedAt": "2026-12-05T19:07:54.377Z"
+      "triaged_at": "2026-12-05T20:05:45.090Z",
+      "id": 67,
+      "createdAt": "2026-12-05T20:05:45.096Z",
+      "updatedAt": "2026-12-05T20:05:45.096Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-014",
-      "request_id": "r20261205T190752Z/dev-014",
+      "message_id": "r20261205T200543Z-m-dev-014",
+      "request_id": "r20261205T200543Z/dev-014",
       "channel": "email",
       "received_at": "2027-01-18T13:50:00-06:00",
       "label": "spam",
@@ -317,14 +317,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.491Z",
-      "id": 65,
-      "createdAt": "2026-12-05T19:07:54.497Z",
-      "updatedAt": "2026-12-05T19:07:54.497Z"
+      "triaged_at": "2026-12-05T20:05:45.207Z",
+      "id": 68,
+      "createdAt": "2026-12-05T20:05:45.213Z",
+      "updatedAt": "2026-12-05T20:05:45.213Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-015",
-      "request_id": "r20261205T190752Z/dev-015",
+      "message_id": "r20261205T200543Z-m-dev-015",
+      "request_id": "r20261205T200543Z/dev-015",
       "channel": "whatsapp",
       "received_at": "2027-01-01T17:20:00-06:00",
       "label": "appointment",
@@ -340,14 +340,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.657Z",
-      "id": 66,
-      "createdAt": "2026-12-05T19:07:54.663Z",
-      "updatedAt": "2026-12-05T19:07:54.663Z"
+      "triaged_at": "2026-12-05T20:05:45.340Z",
+      "id": 69,
+      "createdAt": "2026-12-05T20:05:45.349Z",
+      "updatedAt": "2026-12-05T20:05:45.349Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-016",
-      "request_id": "r20261205T190752Z/dev-016",
+      "message_id": "r20261205T200543Z-m-dev-016",
+      "request_id": "r20261205T200543Z/dev-016",
       "channel": "whatsapp",
       "received_at": "2027-01-03T09:33:00-06:00",
       "label": "spam",
@@ -363,14 +363,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.787Z",
-      "id": 67,
-      "createdAt": "2026-12-05T19:07:54.793Z",
-      "updatedAt": "2026-12-05T19:07:54.793Z"
+      "triaged_at": "2026-12-05T20:05:45.444Z",
+      "id": 70,
+      "createdAt": "2026-12-05T20:05:45.450Z",
+      "updatedAt": "2026-12-05T20:05:45.450Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-017",
-      "request_id": "r20261205T190752Z/dev-017",
+      "message_id": "r20261205T200543Z-m-dev-017",
+      "request_id": "r20261205T200543Z/dev-017",
       "channel": "whatsapp",
       "received_at": "2026-12-16T10:05:00-06:00",
       "label": "other",
@@ -386,14 +386,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:54.950Z",
-      "id": 68,
-      "createdAt": "2026-12-05T19:07:54.957Z",
-      "updatedAt": "2026-12-05T19:07:54.957Z"
+      "triaged_at": "2026-12-05T20:05:45.589Z",
+      "id": 71,
+      "createdAt": "2026-12-05T20:05:45.593Z",
+      "updatedAt": "2026-12-05T20:05:45.593Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-018",
-      "request_id": "r20261205T190752Z/dev-018",
+      "message_id": "r20261205T200543Z-m-dev-018",
+      "request_id": "r20261205T200543Z/dev-018",
       "channel": "email",
       "received_at": "2027-01-25T10:00:00-06:00",
       "label": "pricing",
@@ -409,14 +409,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.090Z",
-      "id": 69,
-      "createdAt": "2026-12-05T19:07:55.095Z",
-      "updatedAt": "2026-12-05T19:07:55.095Z"
+      "triaged_at": "2026-12-05T20:05:45.729Z",
+      "id": 72,
+      "createdAt": "2026-12-05T20:05:45.735Z",
+      "updatedAt": "2026-12-05T20:05:45.735Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-019",
-      "request_id": "r20261205T190752Z/dev-019",
+      "message_id": "r20261205T200543Z-m-dev-019",
+      "request_id": "r20261205T200543Z/dev-019",
       "channel": "whatsapp",
       "received_at": "2027-01-28T17:05:00-06:00",
       "label": "pricing",
@@ -432,14 +432,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.229Z",
-      "id": 70,
-      "createdAt": "2026-12-05T19:07:55.235Z",
-      "updatedAt": "2026-12-05T19:07:55.235Z"
+      "triaged_at": "2026-12-05T20:05:45.853Z",
+      "id": 73,
+      "createdAt": "2026-12-05T20:05:45.858Z",
+      "updatedAt": "2026-12-05T20:05:45.858Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-020",
-      "request_id": "r20261205T190752Z/dev-020",
+      "message_id": "r20261205T200543Z-m-dev-020",
+      "request_id": "r20261205T200543Z/dev-020",
       "channel": "whatsapp",
       "received_at": "2027-01-18T09:50:00-06:00",
       "label": "complaint",
@@ -455,14 +455,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.369Z",
-      "id": 71,
-      "createdAt": "2026-12-05T19:07:55.374Z",
-      "updatedAt": "2026-12-05T19:07:55.374Z"
+      "triaged_at": "2026-12-05T20:05:45.997Z",
+      "id": 74,
+      "createdAt": "2026-12-05T20:05:46.003Z",
+      "updatedAt": "2026-12-05T20:05:46.003Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-021",
-      "request_id": "r20261205T190752Z/dev-021",
+      "message_id": "r20261205T200543Z-m-dev-021",
+      "request_id": "r20261205T200543Z/dev-021",
       "channel": "whatsapp",
       "received_at": "2026-12-12T18:50:00-06:00",
       "label": "appointment",
@@ -478,14 +478,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.523Z",
-      "id": 72,
-      "createdAt": "2026-12-05T19:07:55.529Z",
-      "updatedAt": "2026-12-05T19:07:55.529Z"
+      "triaged_at": "2026-12-05T20:05:46.150Z",
+      "id": 75,
+      "createdAt": "2026-12-05T20:05:46.156Z",
+      "updatedAt": "2026-12-05T20:05:46.156Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-022",
-      "request_id": "r20261205T190752Z/dev-022",
+      "message_id": "r20261205T200543Z-m-dev-022",
+      "request_id": "r20261205T200543Z/dev-022",
       "channel": "whatsapp",
       "received_at": "2026-12-30T10:58:00-06:00",
       "label": "appointment",
@@ -501,14 +501,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.660Z",
-      "id": 73,
-      "createdAt": "2026-12-05T19:07:55.666Z",
-      "updatedAt": "2026-12-05T19:07:55.666Z"
+      "triaged_at": "2026-12-05T20:05:46.276Z",
+      "id": 76,
+      "createdAt": "2026-12-05T20:05:46.282Z",
+      "updatedAt": "2026-12-05T20:05:46.282Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-023",
-      "request_id": "r20261205T190752Z/dev-023",
+      "message_id": "r20261205T200543Z-m-dev-023",
+      "request_id": "r20261205T200543Z/dev-023",
       "channel": "whatsapp",
       "received_at": "2026-12-23T18:58:00-06:00",
       "label": "other",
@@ -524,14 +524,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.800Z",
-      "id": 74,
-      "createdAt": "2026-12-05T19:07:55.807Z",
-      "updatedAt": "2026-12-05T19:07:55.807Z"
+      "triaged_at": "2026-12-05T20:05:46.403Z",
+      "id": 77,
+      "createdAt": "2026-12-05T20:05:46.408Z",
+      "updatedAt": "2026-12-05T20:05:46.408Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-024",
-      "request_id": "r20261205T190752Z/dev-024",
+      "message_id": "r20261205T200543Z-m-dev-024",
+      "request_id": "r20261205T200543Z/dev-024",
       "channel": "web_form",
       "received_at": "2026-12-26T13:20:00-06:00",
       "label": "appointment",
@@ -547,14 +547,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:55.955Z",
-      "id": 75,
-      "createdAt": "2026-12-05T19:07:55.960Z",
-      "updatedAt": "2026-12-05T19:07:55.960Z"
+      "triaged_at": "2026-12-05T20:05:46.525Z",
+      "id": 78,
+      "createdAt": "2026-12-05T20:05:46.531Z",
+      "updatedAt": "2026-12-05T20:05:46.531Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-025",
-      "request_id": "r20261205T190752Z/dev-025",
+      "message_id": "r20261205T200543Z-m-dev-025",
+      "request_id": "r20261205T200543Z/dev-025",
       "channel": "web_form",
       "received_at": "2027-02-02T17:20:00-06:00",
       "label": "complaint",
@@ -570,14 +570,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.107Z",
-      "id": 76,
-      "createdAt": "2026-12-05T19:07:56.114Z",
-      "updatedAt": "2026-12-05T19:07:56.114Z"
+      "triaged_at": "2026-12-05T20:05:46.685Z",
+      "id": 79,
+      "createdAt": "2026-12-05T20:05:46.690Z",
+      "updatedAt": "2026-12-05T20:05:46.690Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-026",
-      "request_id": "r20261205T190752Z/dev-026",
+      "message_id": "r20261205T200543Z-m-dev-026",
+      "request_id": "r20261205T200543Z/dev-026",
       "channel": "web_form",
       "received_at": "2026-12-08T17:05:00-06:00",
       "label": "appointment",
@@ -593,14 +593,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.262Z",
-      "id": 77,
-      "createdAt": "2026-12-05T19:07:56.267Z",
-      "updatedAt": "2026-12-05T19:07:56.267Z"
+      "triaged_at": "2026-12-05T20:05:46.824Z",
+      "id": 80,
+      "createdAt": "2026-12-05T20:05:46.829Z",
+      "updatedAt": "2026-12-05T20:05:46.829Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-027",
-      "request_id": "r20261205T190752Z/dev-027",
+      "message_id": "r20261205T200543Z-m-dev-027",
+      "request_id": "r20261205T200543Z/dev-027",
       "channel": "whatsapp",
       "received_at": "2026-12-23T15:50:00-06:00",
       "label": "complaint",
@@ -616,14 +616,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.405Z",
-      "id": 78,
-      "createdAt": "2026-12-05T19:07:56.410Z",
-      "updatedAt": "2026-12-05T19:07:56.410Z"
+      "triaged_at": "2026-12-05T20:05:46.949Z",
+      "id": 81,
+      "createdAt": "2026-12-05T20:05:46.955Z",
+      "updatedAt": "2026-12-05T20:05:46.955Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-028",
-      "request_id": "r20261205T190752Z/dev-028",
+      "message_id": "r20261205T200543Z-m-dev-028",
+      "request_id": "r20261205T200543Z/dev-028",
       "channel": "whatsapp",
       "received_at": "2027-02-10T13:00:00-06:00",
       "label": "pricing",
@@ -639,14 +639,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.595Z",
-      "id": 79,
-      "createdAt": "2026-12-05T19:07:56.601Z",
-      "updatedAt": "2026-12-05T19:07:56.601Z"
+      "triaged_at": "2026-12-05T20:05:47.091Z",
+      "id": 82,
+      "createdAt": "2026-12-05T20:05:47.096Z",
+      "updatedAt": "2026-12-05T20:05:47.096Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-029",
-      "request_id": "r20261205T190752Z/dev-029",
+      "message_id": "r20261205T200543Z-m-dev-029",
+      "request_id": "r20261205T200543Z/dev-029",
       "channel": "email",
       "received_at": "2026-12-12T11:20:00-06:00",
       "label": "spam",
@@ -662,14 +662,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.748Z",
-      "id": 80,
-      "createdAt": "2026-12-05T19:07:56.755Z",
-      "updatedAt": "2026-12-05T19:07:56.755Z"
+      "triaged_at": "2026-12-05T20:05:47.191Z",
+      "id": 83,
+      "createdAt": "2026-12-05T20:05:47.198Z",
+      "updatedAt": "2026-12-05T20:05:47.198Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-030",
-      "request_id": "r20261205T190752Z/dev-030",
+      "message_id": "r20261205T200543Z-m-dev-030",
+      "request_id": "r20261205T200543Z/dev-030",
       "channel": "whatsapp",
       "received_at": "2027-02-04T14:58:00-06:00",
       "label": "appointment",
@@ -685,14 +685,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:56.909Z",
-      "id": 81,
-      "createdAt": "2026-12-05T19:07:56.917Z",
-      "updatedAt": "2026-12-05T19:07:56.917Z"
+      "triaged_at": "2026-12-05T20:05:47.327Z",
+      "id": 84,
+      "createdAt": "2026-12-05T20:05:47.334Z",
+      "updatedAt": "2026-12-05T20:05:47.334Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-031",
-      "request_id": "r20261205T190752Z/dev-031",
+      "message_id": "r20261205T200543Z-m-dev-031",
+      "request_id": "r20261205T200543Z/dev-031",
       "channel": "whatsapp",
       "received_at": "2027-02-02T19:12:00-06:00",
       "label": "appointment",
@@ -708,14 +708,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.049Z",
-      "id": 82,
-      "createdAt": "2026-12-05T19:07:57.054Z",
-      "updatedAt": "2026-12-05T19:07:57.054Z"
+      "triaged_at": "2026-12-05T20:05:47.455Z",
+      "id": 85,
+      "createdAt": "2026-12-05T20:05:47.462Z",
+      "updatedAt": "2026-12-05T20:05:47.462Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-032",
-      "request_id": "r20261205T190752Z/dev-032",
+      "message_id": "r20261205T200543Z-m-dev-032",
+      "request_id": "r20261205T200543Z/dev-032",
       "channel": "whatsapp",
       "received_at": "2027-01-26T15:05:00-06:00",
       "label": "pricing",
@@ -731,14 +731,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.184Z",
-      "id": 83,
-      "createdAt": "2026-12-05T19:07:57.190Z",
-      "updatedAt": "2026-12-05T19:07:57.190Z"
+      "triaged_at": "2026-12-05T20:05:47.582Z",
+      "id": 86,
+      "createdAt": "2026-12-05T20:05:47.588Z",
+      "updatedAt": "2026-12-05T20:05:47.588Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-033",
-      "request_id": "r20261205T190752Z/dev-033",
+      "message_id": "r20261205T200543Z-m-dev-033",
+      "request_id": "r20261205T200543Z/dev-033",
       "channel": "whatsapp",
       "received_at": "2027-01-13T16:00:00-06:00",
       "label": "pricing",
@@ -754,14 +754,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.325Z",
-      "id": 84,
-      "createdAt": "2026-12-05T19:07:57.331Z",
-      "updatedAt": "2026-12-05T19:07:57.331Z"
+      "triaged_at": "2026-12-05T20:05:47.705Z",
+      "id": 87,
+      "createdAt": "2026-12-05T20:05:47.709Z",
+      "updatedAt": "2026-12-05T20:05:47.709Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-034",
-      "request_id": "r20261205T190752Z/dev-034",
+      "message_id": "r20261205T200543Z-m-dev-034",
+      "request_id": "r20261205T200543Z/dev-034",
       "channel": "web_form",
       "received_at": "2026-12-17T16:33:00-06:00",
       "label": "pricing",
@@ -777,14 +777,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.462Z",
-      "id": 85,
-      "createdAt": "2026-12-05T19:07:57.467Z",
-      "updatedAt": "2026-12-05T19:07:57.467Z"
+      "triaged_at": "2026-12-05T20:05:47.831Z",
+      "id": 88,
+      "createdAt": "2026-12-05T20:05:47.836Z",
+      "updatedAt": "2026-12-05T20:05:47.836Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-035",
-      "request_id": "r20261205T190752Z/dev-035",
+      "message_id": "r20261205T200543Z-m-dev-035",
+      "request_id": "r20261205T200543Z/dev-035",
       "channel": "whatsapp",
       "received_at": "2026-12-29T19:20:00-06:00",
       "label": "other",
@@ -800,14 +800,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.610Z",
-      "id": 86,
-      "createdAt": "2026-12-05T19:07:57.614Z",
-      "updatedAt": "2026-12-05T19:07:57.614Z"
+      "triaged_at": "2026-12-05T20:05:47.957Z",
+      "id": 89,
+      "createdAt": "2026-12-05T20:05:47.964Z",
+      "updatedAt": "2026-12-05T20:05:47.964Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-036",
-      "request_id": "r20261205T190752Z/dev-036",
+      "message_id": "r20261205T200543Z-m-dev-036",
+      "request_id": "r20261205T200543Z/dev-036",
       "channel": "whatsapp",
       "received_at": "2027-02-02T17:20:00-06:00",
       "label": "appointment",
@@ -823,14 +823,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.761Z",
-      "id": 87,
-      "createdAt": "2026-12-05T19:07:57.768Z",
-      "updatedAt": "2026-12-05T19:07:57.768Z"
+      "triaged_at": "2026-12-05T20:05:48.083Z",
+      "id": 90,
+      "createdAt": "2026-12-05T20:05:48.089Z",
+      "updatedAt": "2026-12-05T20:05:48.089Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-037",
-      "request_id": "r20261205T190752Z/dev-037",
+      "message_id": "r20261205T200543Z-m-dev-037",
+      "request_id": "r20261205T200543Z/dev-037",
       "channel": "email",
       "received_at": "2027-01-14T09:20:00-06:00",
       "label": "spam",
@@ -846,14 +846,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:57.877Z",
-      "id": 88,
-      "createdAt": "2026-12-05T19:07:57.883Z",
-      "updatedAt": "2026-12-05T19:07:57.883Z"
+      "triaged_at": "2026-12-05T20:05:48.180Z",
+      "id": 91,
+      "createdAt": "2026-12-05T20:05:48.187Z",
+      "updatedAt": "2026-12-05T20:05:48.187Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-038",
-      "request_id": "r20261205T190752Z/dev-038",
+      "message_id": "r20261205T200543Z-m-dev-038",
+      "request_id": "r20261205T200543Z/dev-038",
       "channel": "email",
       "received_at": "2026-12-10T17:45:00-06:00",
       "label": "appointment",
@@ -869,14 +869,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.044Z",
-      "id": 89,
-      "createdAt": "2026-12-05T19:07:58.051Z",
-      "updatedAt": "2026-12-05T19:07:58.051Z"
+      "triaged_at": "2026-12-05T20:05:48.291Z",
+      "id": 92,
+      "createdAt": "2026-12-05T20:05:48.295Z",
+      "updatedAt": "2026-12-05T20:05:48.295Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-039",
-      "request_id": "r20261205T190752Z/dev-039",
+      "message_id": "r20261205T200543Z-m-dev-039",
+      "request_id": "r20261205T200543Z/dev-039",
       "channel": "email",
       "received_at": "2026-12-30T21:58:00-06:00",
       "label": "appointment",
@@ -892,14 +892,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.198Z",
-      "id": 90,
-      "createdAt": "2026-12-05T19:07:58.203Z",
-      "updatedAt": "2026-12-05T19:07:58.203Z"
+      "triaged_at": "2026-12-05T20:05:48.422Z",
+      "id": 93,
+      "createdAt": "2026-12-05T20:05:48.427Z",
+      "updatedAt": "2026-12-05T20:05:48.427Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-040",
-      "request_id": "r20261205T190752Z/dev-040",
+      "message_id": "r20261205T200543Z-m-dev-040",
+      "request_id": "r20261205T200543Z/dev-040",
       "channel": "whatsapp",
       "received_at": "2027-01-01T21:33:00-06:00",
       "label": "complaint",
@@ -915,14 +915,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.337Z",
-      "id": 91,
-      "createdAt": "2026-12-05T19:07:58.341Z",
-      "updatedAt": "2026-12-05T19:07:58.341Z"
+      "triaged_at": "2026-12-05T20:05:48.549Z",
+      "id": 94,
+      "createdAt": "2026-12-05T20:05:48.554Z",
+      "updatedAt": "2026-12-05T20:05:48.554Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-041",
-      "request_id": "r20261205T190752Z/dev-041",
+      "message_id": "r20261205T200543Z-m-dev-041",
+      "request_id": "r20261205T200543Z/dev-041",
       "channel": "web_form",
       "received_at": "2027-01-14T11:05:00-06:00",
       "label": "appointment",
@@ -938,14 +938,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.490Z",
-      "id": 92,
-      "createdAt": "2026-12-05T19:07:58.496Z",
-      "updatedAt": "2026-12-05T19:07:58.496Z"
+      "triaged_at": "2026-12-05T20:05:48.686Z",
+      "id": 95,
+      "createdAt": "2026-12-05T20:05:48.692Z",
+      "updatedAt": "2026-12-05T20:05:48.692Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-042",
-      "request_id": "r20261205T190752Z/dev-042",
+      "message_id": "r20261205T200543Z-m-dev-042",
+      "request_id": "r20261205T200543Z/dev-042",
       "channel": "email",
       "received_at": "2026-12-30T15:05:00-06:00",
       "label": "spam",
@@ -961,14 +961,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.607Z",
-      "id": 93,
-      "createdAt": "2026-12-05T19:07:58.613Z",
-      "updatedAt": "2026-12-05T19:07:58.613Z"
+      "triaged_at": "2026-12-05T20:05:48.776Z",
+      "id": 96,
+      "createdAt": "2026-12-05T20:05:48.781Z",
+      "updatedAt": "2026-12-05T20:05:48.781Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-043",
-      "request_id": "r20261205T190752Z/dev-043",
+      "message_id": "r20261205T200543Z-m-dev-043",
+      "request_id": "r20261205T200543Z/dev-043",
       "channel": "email",
       "received_at": "2026-12-19T09:00:00-06:00",
       "label": "other",
@@ -984,14 +984,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.761Z",
-      "id": 94,
-      "createdAt": "2026-12-05T19:07:58.767Z",
-      "updatedAt": "2026-12-05T19:07:58.767Z"
+      "triaged_at": "2026-12-05T20:05:48.891Z",
+      "id": 97,
+      "createdAt": "2026-12-05T20:05:48.897Z",
+      "updatedAt": "2026-12-05T20:05:48.897Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-044",
-      "request_id": "r20261205T190752Z/dev-044",
+      "message_id": "r20261205T200543Z-m-dev-044",
+      "request_id": "r20261205T200543Z/dev-044",
       "channel": "web_form",
       "received_at": "2026-12-13T16:50:00-06:00",
       "label": "pricing",
@@ -1007,14 +1007,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:58.912Z",
-      "id": 95,
-      "createdAt": "2026-12-05T19:07:58.917Z",
-      "updatedAt": "2026-12-05T19:07:58.917Z"
+      "triaged_at": "2026-12-05T20:05:49.016Z",
+      "id": 98,
+      "createdAt": "2026-12-05T20:05:49.020Z",
+      "updatedAt": "2026-12-05T20:05:49.020Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-045",
-      "request_id": "r20261205T190752Z/dev-045",
+      "message_id": "r20261205T200543Z-m-dev-045",
+      "request_id": "r20261205T200543Z/dev-045",
       "channel": "web_form",
       "received_at": "2027-01-02T18:20:00-06:00",
       "label": "other",
@@ -1030,14 +1030,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.054Z",
-      "id": 96,
-      "createdAt": "2026-12-05T19:07:59.058Z",
-      "updatedAt": "2026-12-05T19:07:59.058Z"
+      "triaged_at": "2026-12-05T20:05:49.138Z",
+      "id": 99,
+      "createdAt": "2026-12-05T20:05:49.143Z",
+      "updatedAt": "2026-12-05T20:05:49.143Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-046",
-      "request_id": "r20261205T190752Z/dev-046",
+      "message_id": "r20261205T200543Z-m-dev-046",
+      "request_id": "r20261205T200543Z/dev-046",
       "channel": "email",
       "received_at": "2027-01-06T18:00:00-06:00",
       "label": "other",
@@ -1053,14 +1053,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.209Z",
-      "id": 97,
-      "createdAt": "2026-12-05T19:07:59.216Z",
-      "updatedAt": "2026-12-05T19:07:59.216Z"
+      "triaged_at": "2026-12-05T20:05:49.295Z",
+      "id": 100,
+      "createdAt": "2026-12-05T20:05:49.301Z",
+      "updatedAt": "2026-12-05T20:05:49.301Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-047",
-      "request_id": "r20261205T190752Z/dev-047",
+      "message_id": "r20261205T200543Z-m-dev-047",
+      "request_id": "r20261205T200543Z/dev-047",
       "channel": "email",
       "received_at": "2026-12-21T15:50:00-06:00",
       "label": "spam",
@@ -1076,14 +1076,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.311Z",
-      "id": 98,
-      "createdAt": "2026-12-05T19:07:59.315Z",
-      "updatedAt": "2026-12-05T19:07:59.315Z"
+      "triaged_at": "2026-12-05T20:05:49.394Z",
+      "id": 101,
+      "createdAt": "2026-12-05T20:05:49.400Z",
+      "updatedAt": "2026-12-05T20:05:49.400Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-048",
-      "request_id": "r20261205T190752Z/dev-048",
+      "message_id": "r20261205T200543Z-m-dev-048",
+      "request_id": "r20261205T200543Z/dev-048",
       "channel": "whatsapp",
       "received_at": "2027-02-01T13:00:00-06:00",
       "label": "spam",
@@ -1099,14 +1099,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.447Z",
-      "id": 99,
-      "createdAt": "2026-12-05T19:07:59.453Z",
-      "updatedAt": "2026-12-05T19:07:59.453Z"
+      "triaged_at": "2026-12-05T20:05:49.491Z",
+      "id": 102,
+      "createdAt": "2026-12-05T20:05:49.497Z",
+      "updatedAt": "2026-12-05T20:05:49.497Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-049",
-      "request_id": "r20261205T190752Z/dev-049",
+      "message_id": "r20261205T200543Z-m-dev-049",
+      "request_id": "r20261205T200543Z/dev-049",
       "channel": "email",
       "received_at": "2026-12-24T15:12:00-06:00",
       "label": "other",
@@ -1122,14 +1122,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.586Z",
-      "id": 100,
-      "createdAt": "2026-12-05T19:07:59.590Z",
-      "updatedAt": "2026-12-05T19:07:59.590Z"
+      "triaged_at": "2026-12-05T20:05:49.638Z",
+      "id": 103,
+      "createdAt": "2026-12-05T20:05:49.643Z",
+      "updatedAt": "2026-12-05T20:05:49.643Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-050",
-      "request_id": "r20261205T190752Z/dev-050",
+      "message_id": "r20261205T200543Z-m-dev-050",
+      "request_id": "r20261205T200543Z/dev-050",
       "channel": "whatsapp",
       "received_at": "2026-12-14T09:20:00-06:00",
       "label": "other",
@@ -1145,14 +1145,14 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:07:59.739Z",
-      "id": 101,
-      "createdAt": "2026-12-05T19:07:59.743Z",
-      "updatedAt": "2026-12-05T19:07:59.743Z"
+      "triaged_at": "2026-12-05T20:05:49.760Z",
+      "id": 104,
+      "createdAt": "2026-12-05T20:05:49.765Z",
+      "updatedAt": "2026-12-05T20:05:49.765Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-060",
-      "request_id": "r20261205T190752Z/dev-060",
+      "message_id": "r20261205T200543Z-m-dev-060",
+      "request_id": "r20261205T200543Z/dev-060",
       "channel": "whatsapp",
       "received_at": "2026-12-16T09:30:00-06:00",
       "label": "appointment",
@@ -1168,167 +1168,167 @@
       "input_tokens": null,
       "output_tokens": null,
       "workflow_version": "0.1.0",
-      "triaged_at": "2026-12-05T19:09:08.597Z",
-      "id": 102,
-      "createdAt": "2026-12-05T19:09:08.604Z",
-      "updatedAt": "2026-12-05T19:09:08.604Z"
+      "triaged_at": "2026-12-05T20:06:58.604Z",
+      "id": 105,
+      "createdAt": "2026-12-05T20:06:58.611Z",
+      "updatedAt": "2026-12-05T20:06:58.611Z"
     }
   ],
   "inbox_errors": [
     {
-      "message_id": "r20261205T190752Z-m-dev-052",
-      "request_id": "r20261205T190752Z/dev-052",
+      "message_id": "r20261205T200543Z-m-dev-052",
+      "request_id": "r20261205T200543Z/dev-052",
       "error_code": "MISSING_FIELD",
       "stage": "validate",
       "detail": "missing field: text",
-      "occurred_at": "2026-12-05T19:07:59.840Z",
-      "id": 9,
-      "createdAt": "2026-12-05T19:07:59.845Z",
-      "updatedAt": "2026-12-05T19:07:59.845Z"
+      "occurred_at": "2026-12-05T20:05:49.813Z",
+      "id": 10,
+      "createdAt": "2026-12-05T20:05:49.818Z",
+      "updatedAt": "2026-12-05T20:05:49.818Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-053",
-      "request_id": "r20261205T190752Z/dev-053",
+      "message_id": "r20261205T200543Z-m-dev-053",
+      "request_id": "r20261205T200543Z/dev-053",
       "error_code": "INVALID_FIELD",
       "stage": "validate",
       "detail": "text must be a string",
-      "occurred_at": "2026-12-05T19:07:59.894Z",
-      "id": 10,
-      "createdAt": "2026-12-05T19:07:59.899Z",
-      "updatedAt": "2026-12-05T19:07:59.899Z"
-    },
-    {
-      "message_id": "r20261205T190752Z-m-dev-054",
-      "request_id": "r20261205T190752Z/dev-054",
-      "error_code": "EMPTY_TEXT",
-      "stage": "validate",
-      "detail": "text is empty after trimming",
-      "occurred_at": "2026-12-05T19:07:59.960Z",
+      "occurred_at": "2026-12-05T20:05:49.857Z",
       "id": 11,
-      "createdAt": "2026-12-05T19:07:59.966Z",
-      "updatedAt": "2026-12-05T19:07:59.966Z"
+      "createdAt": "2026-12-05T20:05:49.862Z",
+      "updatedAt": "2026-12-05T20:05:49.862Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-055",
-      "request_id": "r20261205T190752Z/dev-055",
+      "message_id": "r20261205T200543Z-m-dev-054",
+      "request_id": "r20261205T200543Z/dev-054",
       "error_code": "EMPTY_TEXT",
       "stage": "validate",
       "detail": "text is empty after trimming",
-      "occurred_at": "2026-12-05T19:08:00.022Z",
+      "occurred_at": "2026-12-05T20:05:49.903Z",
       "id": 12,
-      "createdAt": "2026-12-05T19:08:00.027Z",
-      "updatedAt": "2026-12-05T19:08:00.027Z"
+      "createdAt": "2026-12-05T20:05:49.908Z",
+      "updatedAt": "2026-12-05T20:05:49.908Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-056",
-      "request_id": "r20261205T190752Z/dev-056",
+      "message_id": "r20261205T200543Z-m-dev-055",
+      "request_id": "r20261205T200543Z/dev-055",
+      "error_code": "EMPTY_TEXT",
+      "stage": "validate",
+      "detail": "text is empty after trimming",
+      "occurred_at": "2026-12-05T20:05:49.948Z",
+      "id": 13,
+      "createdAt": "2026-12-05T20:05:49.953Z",
+      "updatedAt": "2026-12-05T20:05:49.953Z"
+    },
+    {
+      "message_id": "r20261205T200543Z-m-dev-056",
+      "request_id": "r20261205T200543Z/dev-056",
       "error_code": "TEXT_TOO_LONG",
       "stage": "validate",
       "detail": "text has 5363 characters after trimming; the limit is 4000",
-      "occurred_at": "2026-12-05T19:08:00.077Z",
-      "id": 13,
-      "createdAt": "2026-12-05T19:08:00.082Z",
-      "updatedAt": "2026-12-05T19:08:00.082Z"
+      "occurred_at": "2026-12-05T20:05:49.996Z",
+      "id": 14,
+      "createdAt": "2026-12-05T20:05:50.001Z",
+      "updatedAt": "2026-12-05T20:05:50.001Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-058",
-      "request_id": "r20261205T190752Z/dev-058",
+      "message_id": "r20261205T200543Z-m-dev-058",
+      "request_id": "r20261205T200543Z/dev-058",
       "error_code": "MODEL_UNAVAILABLE",
       "stage": "classify",
       "detail": "Classify: The service failed to process your request",
-      "occurred_at": "2026-12-05T19:09:04.263Z",
-      "id": 14,
-      "createdAt": "2026-12-05T19:09:04.270Z",
-      "updatedAt": "2026-12-05T19:09:04.270Z"
+      "occurred_at": "2026-12-05T20:06:54.248Z",
+      "id": 15,
+      "createdAt": "2026-12-05T20:06:54.254Z",
+      "updatedAt": "2026-12-05T20:06:54.254Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-059",
-      "request_id": "r20261205T190752Z/dev-059",
+      "message_id": "r20261205T200543Z-m-dev-059",
+      "request_id": "r20261205T200543Z/dev-059",
       "error_code": "MODEL_BAD_OUTPUT",
       "stage": "classify",
       "detail": "Classify: the model output did not match the expected format",
-      "occurred_at": "2026-12-05T19:09:08.442Z",
-      "id": 15,
-      "createdAt": "2026-12-05T19:09:08.446Z",
-      "updatedAt": "2026-12-05T19:09:08.446Z"
+      "occurred_at": "2026-12-05T20:06:58.455Z",
+      "id": 16,
+      "createdAt": "2026-12-05T20:06:58.462Z",
+      "updatedAt": "2026-12-05T20:06:58.462Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-057",
-      "request_id": "r20261205T190752Z/dev-057",
+      "message_id": "r20261205T200543Z-m-dev-057",
+      "request_id": "r20261205T200543Z/dev-057",
       "error_code": "MODEL_TIMEOUT",
       "stage": "unhandled",
-      "detail": "execution 136 did not finish within the 60 s workflow timeout (found by the sweeper 90 s after it started)",
-      "occurred_at": "2026-12-05T19:09:30.024Z",
-      "id": 16,
-      "createdAt": "2026-12-05T19:09:30.030Z",
-      "updatedAt": "2026-12-05T19:09:30.030Z"
+      "detail": "execution 145 did not finish within the 60 s workflow timeout (found by the sweeper 85 s after it started)",
+      "occurred_at": "2026-12-05T20:07:15.027Z",
+      "id": 17,
+      "createdAt": "2026-12-05T20:07:15.033Z",
+      "updatedAt": "2026-12-05T20:07:15.033Z"
     }
   ],
   "alerts": [
     {
-      "message_id": "r20261205T190752Z-m-dev-001",
+      "message_id": "r20261205T200543Z-m-dev-001",
       "label": "complaint",
-      "created_at": "2026-12-05T19:07:52.549Z",
-      "acknowledged": false,
-      "id": 7,
-      "createdAt": "2026-12-05T19:07:52.554Z",
-      "updatedAt": "2026-12-05T19:07:52.554Z"
-    },
-    {
-      "message_id": "r20261205T190752Z-m-dev-003",
-      "label": "complaint",
-      "created_at": "2026-12-05T19:07:52.840Z",
+      "created_at": "2026-12-05T20:05:43.432Z",
       "acknowledged": false,
       "id": 8,
-      "createdAt": "2026-12-05T19:07:52.845Z",
-      "updatedAt": "2026-12-05T19:07:52.845Z"
+      "createdAt": "2026-12-05T20:05:43.437Z",
+      "updatedAt": "2026-12-05T20:05:43.437Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-020",
+      "message_id": "r20261205T200543Z-m-dev-003",
       "label": "complaint",
-      "created_at": "2026-12-05T19:07:55.384Z",
+      "created_at": "2026-12-05T20:05:43.713Z",
       "acknowledged": false,
       "id": 9,
-      "createdAt": "2026-12-05T19:07:55.389Z",
-      "updatedAt": "2026-12-05T19:07:55.389Z"
+      "createdAt": "2026-12-05T20:05:43.718Z",
+      "updatedAt": "2026-12-05T20:05:43.718Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-025",
+      "message_id": "r20261205T200543Z-m-dev-020",
       "label": "complaint",
-      "created_at": "2026-12-05T19:07:56.122Z",
+      "created_at": "2026-12-05T20:05:46.010Z",
       "acknowledged": false,
       "id": 10,
-      "createdAt": "2026-12-05T19:07:56.127Z",
-      "updatedAt": "2026-12-05T19:07:56.127Z"
+      "createdAt": "2026-12-05T20:05:46.015Z",
+      "updatedAt": "2026-12-05T20:05:46.015Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-027",
+      "message_id": "r20261205T200543Z-m-dev-025",
       "label": "complaint",
-      "created_at": "2026-12-05T19:07:56.419Z",
+      "created_at": "2026-12-05T20:05:46.698Z",
       "acknowledged": false,
       "id": 11,
-      "createdAt": "2026-12-05T19:07:56.425Z",
-      "updatedAt": "2026-12-05T19:07:56.425Z"
+      "createdAt": "2026-12-05T20:05:46.702Z",
+      "updatedAt": "2026-12-05T20:05:46.702Z"
     },
     {
-      "message_id": "r20261205T190752Z-m-dev-040",
+      "message_id": "r20261205T200543Z-m-dev-027",
       "label": "complaint",
-      "created_at": "2026-12-05T19:07:58.351Z",
+      "created_at": "2026-12-05T20:05:46.962Z",
       "acknowledged": false,
       "id": 12,
-      "createdAt": "2026-12-05T19:07:58.355Z",
-      "updatedAt": "2026-12-05T19:07:58.355Z"
+      "createdAt": "2026-12-05T20:05:46.966Z",
+      "updatedAt": "2026-12-05T20:05:46.966Z"
+    },
+    {
+      "message_id": "r20261205T200543Z-m-dev-040",
+      "label": "complaint",
+      "created_at": "2026-12-05T20:05:48.560Z",
+      "acknowledged": false,
+      "id": 13,
+      "createdAt": "2026-12-05T20:05:48.565Z",
+      "updatedAt": "2026-12-05T20:05:48.565Z"
     }
   ],
   "outbox": [
     {
-      "message_id": "r20261205T190752Z-m-dev-001",
+      "message_id": "r20261205T200543Z-m-dev-001",
       "reply_text": "Hi,\n\nWe are very sorry to hear about your experience and want to understand what happened.\n\nWe are sorry about what happened. A manager will contact you to follow up.\n\nBest regards,\nEstudio Nébula",
       "approved_by": "harness",
-      "approved_at": "2026-12-05T19:09:34.211Z",
+      "approved_at": "2026-12-05T20:07:19.193Z",
       "id": 2,
-      "createdAt": "2026-12-05T19:09:34.216Z",
-      "updatedAt": "2026-12-05T19:09:34.216Z"
+      "createdAt": "2026-12-05T20:07:19.197Z",
+      "updatedAt": "2026-12-05T20:07:19.197Z"
     }
   ]
 }

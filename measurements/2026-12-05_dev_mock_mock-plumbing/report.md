@@ -1,6 +1,6 @@
-# dev run r20261205T190752Z
+# dev run r20261205T200543Z
 
-Mode: mock. Label: mock-baseline. Commit: 97efc586e60b1a2e2978e4bd244f109e377b25c3.
+Mode: mock. Label: mock-plumbing. Commit: 605bccf53fa6722cf37cb84dac2af1c540187b59.
 
 | Check | Result |
 |---|---|
@@ -13,7 +13,7 @@ Mode: mock. Label: mock-baseline. Commit: 97efc586e60b1a2e2978e4bd244f109e377b25
 | Contract violations | 0 |
 | Accuracy (not meaningful: mock model) | 88.0% (95% Wilson 76.2%-94.4%, n=50) |
 | Macro-F1 (not meaningful: mock model) | 87.9% |
-| Latency p50 / p95 (not meaningful: mock model) | 0.1497 / 0.1749 s (n=50) |
+| Latency p50 / p95 (not meaningful: mock model) | 0.128 / 0.1561 s (n=50) |
 
 Gates failed: none
 
