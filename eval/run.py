@@ -422,7 +422,8 @@ def write_outputs(args, run_id, started, ended, rows, cases, export, calls, resu
         "model_note": "mock server (eval/mock_llm.py); the model id is the one configured in the workflow",
         "blind": None if args.split == "dev" else "phase 4",
     }
-    dump = lambda path, obj: path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    dump = lambda path, obj: path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+                                             newline="\n")
     dump(out_dir / "run.json", run_meta)
     with open(out_dir / "cases.jsonl", "w", encoding="utf-8", newline="\n") as fh:
         for case in cases:
@@ -437,8 +438,8 @@ def write_outputs(args, run_id, started, ended, rows, cases, export, calls, resu
     lines = ["gold," + ",".join(cls["confusion_columns"])]
     for gold in M.LABELS:
         lines.append(gold + "," + ",".join(str(cls["confusion"][gold][c]) for c in cls["confusion_columns"]))
-    (out_dir / "confusion.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (out_dir / "report.md").write_text(report_md(run_meta, result), encoding="utf-8")
+    (out_dir / "confusion.csv").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    (out_dir / "report.md").write_text(report_md(run_meta, result), encoding="utf-8", newline="\n")
     return out_dir
 
 
