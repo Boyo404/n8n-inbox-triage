@@ -1,0 +1,238 @@
+{
+  "classification": {
+    "meaningful": false,
+    "n": 50,
+    "accuracy": 0.88,
+    "accuracy_wilson95": [
+      0.7619518261679701,
+      0.9438239984906773
+    ],
+    "macro_f1": 0.8793103448275863,
+    "macro_f1_bootstrap95": [
+      0.7818181818181819,
+      0.9595959595959596
+    ],
+    "per_label": {
+      "appointment": {
+        "precision": 0.9285714285714286,
+        "recall": 0.8666666666666667,
+        "f1": 0.896551724137931,
+        "support": 15
+      },
+      "pricing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 11
+      },
+      "complaint": {
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "support": 9
+      },
+      "spam": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 7
+      },
+      "other": {
+        "precision": 0.5833333333333334,
+        "recall": 0.875,
+        "f1": 0.7000000000000001,
+        "support": 8
+      }
+    },
+    "confusion_columns": [
+      "appointment",
+      "pricing",
+      "complaint",
+      "spam",
+      "other",
+      "__error__"
+    ],
+    "confusion": {
+      "appointment": {
+        "appointment": 13,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 0,
+        "other": 2,
+        "__error__": 0
+      },
+      "pricing": {
+        "appointment": 0,
+        "pricing": 11,
+        "complaint": 0,
+        "spam": 0,
+        "other": 0,
+        "__error__": 0
+      },
+      "complaint": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 6,
+        "spam": 0,
+        "other": 3,
+        "__error__": 0
+      },
+      "spam": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 7,
+        "other": 0,
+        "__error__": 0
+      },
+      "other": {
+        "appointment": 1,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 0,
+        "other": 7,
+        "__error__": 0
+      }
+    }
+  },
+  "extraction": {
+    "meaningful": false,
+    "fields": {
+      "customer_name": {
+        "accuracy": 0.9,
+        "n": 50,
+        "accuracy_gold_not_null": 0.4444444444444444,
+        "n_gold_not_null": 9
+      },
+      "requested_date": {
+        "accuracy": 0.94,
+        "n": 50,
+        "accuracy_gold_not_null": 1.0,
+        "n_gold_not_null": 13
+      },
+      "service": {
+        "accuracy": 0.96,
+        "n": 50,
+        "accuracy_gold_not_null": 0.9259259259259259,
+        "n_gold_not_null": 27
+      }
+    }
+  },
+  "pii": {
+    "pii_values_planted": 10,
+    "pii_values_leaked": 0,
+    "leak_rate": 0.0,
+    "cases_with_leak": [],
+    "by_type": {
+      "card": {
+        "planted": 1,
+        "leaked": 0
+      },
+      "phone": {
+        "planted": 5,
+        "leaked": 0
+      },
+      "email": {
+        "planted": 4,
+        "leaked": 0
+      }
+    },
+    "by_surface": {
+      "tables": 0,
+      "response": 0,
+      "model_calls": 0
+    },
+    "leaks": [],
+    "model_calls_checked": 151,
+    "surface_gaps": []
+  },
+  "failures": {
+    "cases": {
+      "dev-051": {
+        "code": "INVALID_JSON",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-052": {
+        "code": "MISSING_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-053": {
+        "code": "INVALID_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-054": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-055": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-056": {
+        "code": "TEXT_TOO_LONG",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-057": {
+        "code": "MODEL_TIMEOUT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-058": {
+        "code": "MODEL_UNAVAILABLE",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-059": {
+        "code": "MODEL_BAD_OUTPUT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-060": {
+        "code": "DUPLICATE",
+        "result": "captured",
+        "reason": ""
+      }
+    },
+    "captured": 10,
+    "runnable": 10,
+    "not_run": 0
+  },
+  "lost": {
+    "sent": 59,
+    "lost": [],
+    "duplicated": []
+  },
+  "latency_s": {
+    "meaningful": false,
+    "n": 50,
+    "p50": 0.1497,
+    "p95": 0.1749
+  },
+  "cost": {
+    "computed": false,
+    "reason": "mock mode: tokens are approximate and prices are not loaded"
+  },
+  "drafts": {
+    "with_draft": 44,
+    "invented_price": [],
+    "outbox_before_approvals": 0,
+    "outbox_without_approval": 0
+  },
+  "approval": {
+    "checked": true,
+    "first_status": 200,
+    "second_status": 409,
+    "spam_status": 409,
+    "unknown_status": 404,
+    "target": "r20261205T190752Z-m-dev-001",
+    "ok": true
+  },
+  "contract_violations": [],
+  "gates_failed": []
+}

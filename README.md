@@ -71,7 +71,20 @@ In normal mode it answers with simple keyword rules written from the business de
 
 ## Results so far
 
-Results are filled in from the files in `measurements/`.
+One run: the 60 development cases against the mock model, from a fresh n8n instance (`measurements/2026-12-05_dev_mock_mock-baseline/`). It tests the plumbing, not the model.
+
+| Check | Result |
+|---|---|
+| Accepted messages that ended nowhere (lost) | 0 of 59 (the 60th case is invalid JSON, rejected by n8n before the workflow) |
+| Messages in more than one place | 0 |
+| Planted contact and payment values that leaked | 0 of 10, checked in the four tables, every webhook response and all 151 model request bodies |
+| Failure cases captured as SPEC section 9 says | 10 of 10 (model faults run only against the mock) |
+| Outbox rows without an approval call | 0; double approval gave one outbox row and a 409 |
+| Contract violations in responses | 0 |
+
+The timeout case answered n8n's own 500 after 60 s, and the sweeper logged it as `MODEL_TIMEOUT` 90 s after it started (markers count as stale after 75 s and the sweep runs every 15 s). Classification and extraction scores from this run are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+
+Development data only: the held-out set has not been run.
 
 ## Differences from SPEC.md
 
