@@ -15,10 +15,19 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "inbox-triage",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {
+          "allowedOrigins": "http://127.0.0.1:5680"
+        }
       },
-      "webhookId": "a524c97b-2bdd-55af-858d-9902f6782168"
+      "webhookId": "a524c97b-2bdd-55af-858d-9902f6782168",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "inboxTriageHook1",
+          "name": "Inbox triage webhook token"
+        }
+      }
     },
     {
       "id": "ff9d1a16-8b18-5cd1-b274-5d902b8806ba",
