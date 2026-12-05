@@ -8,6 +8,8 @@ ordinary digits on purpose.
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,20 +36,42 @@ class MaskingPatternsTest(unittest.TestCase):
 
     def test_mx_phone_general_formats(self):
         for number in ["55 1234 5678", "+52 55 1234 5678", "(55) 1234-5678", "55.1234.5678", "5512345678",
-                       "222 123 4567", "(222) 123-4567", "+52 1 222 123 4567", "+522221234567"]:
+                       "222 123 4567", "(222) 123-4567", "+52 1 222 123 4567", "+522221234567",
+                       # pairs of digits, as people dictate them (revisor-codigo, finding 82)
+                       "222 000 01 37", "55 00 00 01 42", "55 0000 01 42", "+52 55 12 34 56 78",
+                       "(222) 123 45 67", "55-12-34-56-78"]:
             with self.subTest(number=number):
                 self.assertEqual(self.masked("MX_PHONE", "llámame al %s porfa" % number), "llámame al <X> porfa")
 
     def test_mx_phone_leaves_dates_prices_and_times(self):
-        for text in ["el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "folio 12345", "el 15/01/2027"]:
+        for text in ["el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "folio 12345", "el 15/01/2027",
+                     "del 12 al 15 de enero", "a las 10 30 o 11 15", "2026 12 09"]:
             with self.subTest(text=text):
                 self.assertEqual(self.masked("MX_PHONE", text), text)
 
     def test_phone_local(self):
         self.assertEqual(self.masked("PHONE_LOCAL", "call 555-0123 or 555.0177"), "call <X> or <X>")
-        for text in ["el 2026-12-09", "a las 10:30", "1,400 MXN", "folio 12345"]:
+        self.assertEqual(self.masked("PHONE_LOCAL", "or text 5550147 please"), "or text <X> please")
+        for text in ["el 2026-12-09", "a las 10:30", "1,400 MXN", "folio 12345", "costs 1,800.00"]:
             with self.subTest(text=text):
                 self.assertEqual(self.masked("PHONE_LOCAL", text), text)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_same_results_in_javascript(self):
+        """n8n runs these patterns in JavaScript; Python's re must agree on every sample."""
+        samples = ["llámame al 222 000 01 37", "55 0000 01 42", "+52 55 12 34 56 78", "5550147", "555-0123",
+                   "el 2026-12-09 a las 10:30", "cuesta 1,400 MXN", "2026 12 09", "folio 12345"]
+        script = (
+            "const wf=require(process.argv[1]);const n=wf.nodes.find(x=>x.name==='Mask PII');const out={};"
+            "for(const r of n.parameters.guardrails.customRegex.regex){const m=r.value.match(/^\/(.*?)\/([gimusy]*)$/);"
+            "const re=new RegExp(m[1],m[2]);out[r.name]=JSON.parse(process.argv[2]).map(t=>t.replace(re,'<X>'));}"
+            "console.log(JSON.stringify(out));")
+        path = os.path.join(ROOT, "workflows", "inbox-triage.json")
+        res = subprocess.run(["node", "-e", script, path, json.dumps(samples)], capture_output=True, text=True,
+                             encoding="utf-8", check=True)
+        js = json.loads(res.stdout)
+        for name, rx in self.patterns.items():
+            self.assertEqual(js[name], [rx.sub("<X>", t) for t in samples], name)
 
     def test_built_in_entities_and_date_time_off(self):
         self.assertEqual(sorted(self.entities), ["CREDIT_CARD", "EMAIL_ADDRESS", "PHONE_NUMBER"])
