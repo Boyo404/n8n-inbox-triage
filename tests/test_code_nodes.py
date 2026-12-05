@@ -69,5 +69,28 @@ class ApprovalRaceTest(unittest.TestCase):
                 self.assertEqual(out["http_status"], 409)
 
 
+@unittest.skipUnless(NODE, "node is not installed")
+class ErrorRowTest(unittest.TestCase):
+    REQ = {"Validate request": [{"message_id": "m1", "request_id": "r1"}]}
+
+    def code_for(self, message):
+        out = run_code_node("inbox-triage.json", "Error row", input=[{"error": message}], nodes=self.REQ,
+                            prevNode="Classify")
+        return out[0]["error_code"]
+
+    def test_parse_failures_are_bad_output(self):
+        # 2.18.5 wording, then 2.49.9 wording
+        self.assertEqual(self.code_for('Failed to parse. Text: "x". Error: SyntaxError'), "MODEL_BAD_OUTPUT")
+        self.assertEqual(self.code_for("Model output doesn't fit required format"), "MODEL_BAD_OUTPUT")
+
+    def test_service_errors_are_unavailable(self):
+        self.assertEqual(self.code_for("The service failed to process your request"), "MODEL_UNAVAILABLE")
+
+    def test_detail_never_quotes_model_output(self):
+        out = run_code_node("inbox-triage.json", "Error row", nodes=self.REQ, prevNode="Classify",
+                            input=[{"error": 'Failed to parse. Text: "hola mi tel 55 1234 5678"'}])
+        self.assertNotIn("5678", out[0]["detail"])
+
+
 if __name__ == "__main__":
     unittest.main()
