@@ -20,6 +20,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -35,6 +36,9 @@ WORKFLOW_DIR = ROOT / "workflows"
 INJECT_MODES = {"model_timeout": "timeout", "model_unavailable": "unavailable", "model_bad_output": "bad_output"}
 REQUEST_TIMEOUT = 120  # seconds per request (SPEC 9)
 SETTLE_TIMEOUT = 120  # seconds to wait for the sweeper after the last case
+TOKEN_HEADER = "X-Inbox-Token"  # the webhooks' Header Auth credential (scripts/mock_credential.py)
+DEFAULT_TOKEN_FILE = ROOT / ".n8n-data" / "webhook-token.txt"  # git-ignored
+N8N_HEADERS = {}  # filled in run(); sent to n8n only, never to the mock, never written to measurements/
 RESERVED_EMAIL = (".example.com", ".example.org", ".example.net", ".test", ".example")
 GUIDE_QUOTAS = {
     "dev": {"rows": 60, "classify": 50, "failure": 10, "pii_rows": 8},
@@ -166,6 +170,22 @@ def http(method, url, body=None, raw=None, headers=None, timeout=REQUEST_TIMEOUT
     return status, parsed, elapsed
 
 
+def hook(method, url, **kwargs):
+    """http() towards n8n, with the webhook token."""
+    kwargs["headers"] = {**N8N_HEADERS, **(kwargs.get("headers") or {})}
+    return http(method, url, **kwargs)
+
+
+def read_token(path):
+    token = os.environ.get("INBOX_TRIAGE_TOKEN")
+    if token:
+        return token.strip()
+    try:
+        return pathlib.Path(path).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
 def wait_for(fn, seconds, every=2.0):
     deadline = time.monotonic() + seconds
     while True:
@@ -208,6 +228,12 @@ def run(args):
     base = args.base_url.rstrip("/")
     mock = args.mock_url.rstrip("/")
     webhook = base + "/webhook/inbox-triage"
+    token = read_token(args.token_file)
+    if not token:
+        print("no webhook token: set INBOX_TRIAGE_TOKEN or create %s with scripts/mock_credential.py"
+              % args.token_file, file=sys.stderr)
+        return 2
+    N8N_HEADERS[TOKEN_HEADER] = token
 
     if http("GET", mock + "/_control/health", timeout=5)[0] != 200:
         print("the mock model does not answer at %s (start eval/mock_llm.py)" % mock, file=sys.stderr)
@@ -215,7 +241,7 @@ def run(args):
     http("POST", mock + "/_control/reset", body={})
 
     # Activation lags /healthz by a few seconds: retry until the webhooks are registered.
-    setup = wait_for(lambda: http("POST", webhook + "/setup", body={}, timeout=30)[0] == 200, args.activation_wait)
+    setup = wait_for(lambda: hook("POST", webhook + "/setup", body={}, timeout=30)[0] == 200, args.activation_wait)
     if not setup:
         print("the workflows did not answer within %d s (are they imported and published?)" % args.activation_wait,
               file=sys.stderr)
@@ -226,6 +252,11 @@ def run(args):
     run_id = "r" + started.strftime("%Y%m%dT%H%M%SZ")
     call_start = http("GET", mock + "/_control/calls?since=999999999")[1].get("next", 0)
     print("run %s: %d cases from %s" % (run_id, len(rows), split_file.name), flush=True)
+
+    # A request without the token must be refused before the workflow runs (SPEC 3.1, security review).
+    probe_mid = run_id + "-no-token-probe"
+    probe_status = http("POST", webhook, body={"message_id": probe_mid, "channel": "email",
+                                               "received_at": "2026-12-08T10:00:00-06:00", "text": "hola"})[0]
 
     cases = []
     for row in rows:
@@ -239,14 +270,14 @@ def run(args):
         try:
             for _ in range(int(row.get("send_times") or 1)):
                 if row.get("raw_body") is not None:
-                    status, body, secs = http("POST", webhook, raw=row["raw_body"], headers={"X-Request-Id": rid})
+                    status, body, secs = hook("POST", webhook, raw=row["raw_body"], headers={"X-Request-Id": rid})
                     request_record = {"raw_body": row["raw_body"]}
                 else:
                     req = dict(row["request"])
                     if isinstance(req.get("message_id"), str):
                         req["message_id"] = "%s-%s" % (run_id, req["message_id"])
                         sent_mid = req["message_id"]
-                    status, body, secs = http("POST", webhook, body=req, headers={"X-Request-Id": rid})
+                    status, body, secs = hook("POST", webhook, body=req, headers={"X-Request-Id": rid})
                     request_record = req
                 sends.append({"request": request_record, "status": status, "body": M.strip_stacktrace(body),
                               "latency_s": round(secs, 4)})
@@ -262,7 +293,7 @@ def run(args):
     accepted = [c["message_id"] for c in cases if c["message_id"]]
 
     def export_rows():
-        status, body, _ = http("GET", webhook + "/export?prefix=" + run_id, timeout=60)
+        status, body, _ = hook("GET", webhook + "/export?prefix=" + run_id, timeout=60)
         return body if status == 200 and isinstance(body, dict) else None
 
     def settled():
@@ -276,6 +307,8 @@ def run(args):
     outbox_before = len(export.get("outbox", []))
 
     approval = check_approvals(base, run_id, export)
+    approval["no_token_status"] = probe_status
+    approval["no_token_rows"] = len(group_rows(export_rows() or {}).get(probe_mid, {}).get("inbox_triage", []))
     export_final = export_rows() or export
     ended = dt.datetime.now(dt.timezone.utc)
     calls = http("GET", mock + "/_control/calls?since=%d" % call_start)[1].get("calls", [])
@@ -287,7 +320,8 @@ def run(args):
 
 
 def check_approvals(base, run_id, export):
-    """SPEC 8 invariants: double approval gives one outbox row and one 409; spam and unknown ids are refused."""
+    """SPEC 8 invariants: double approval gives one outbox row and one 409, also when the two calls
+    arrive at the same time; spam and unknown ids are refused."""
     url = base + "/webhook/inbox-triage/approve"
     triage = export.get("inbox_triage", [])
     pending = [r for r in triage if r.get("reply_status") == "pending_approval"]
@@ -297,12 +331,28 @@ def check_approvals(base, run_id, export):
         return out
     target = pending[0]["message_id"]
     body = {"message_id": target, "decision": "approve", "approver": "harness"}
-    out["first_status"] = http("POST", url, body=body)[0]
-    out["second_status"] = http("POST", url, body=body)[0]
+    out["first_status"] = hook("POST", url, body=body)[0]
+    out["second_status"] = hook("POST", url, body=body)[0]
     if spam:
-        out["spam_status"] = http("POST", url, body={**body, "message_id": spam[0]["message_id"]})[0]
-    out["unknown_status"] = http("POST", url, body={**body, "message_id": run_id + "-does-not-exist"})[0]
+        out["spam_status"] = hook("POST", url, body={**body, "message_id": spam[0]["message_id"]})[0]
+    out["unknown_status"] = hook("POST", url, body={**body, "message_id": run_id + "-does-not-exist"})[0]
     out["target"] = target
+    if len(pending) > 1:
+        concurrent = pending[1]["message_id"]
+        start = threading.Barrier(2)
+        statuses = []
+
+        def approve():
+            start.wait()
+            statuses.append(hook("POST", url, body={**body, "message_id": concurrent})[0])
+
+        workers = [threading.Thread(target=approve) for _ in range(2)]
+        for w in workers:
+            w.start()
+        for w in workers:
+            w.join()
+        out["concurrent_target"] = concurrent
+        out["concurrent_statuses"] = sorted(statuses)
     return out
 
 
@@ -359,11 +409,17 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
                 for r in drafts if M.invented_prices(r["draft_reply"])]
     outbox = export_final.get("outbox", [])
     approved_ids = {approval.get("target")} if approval.get("first_status") == 200 else set()
+    if 200 in approval.get("concurrent_statuses", []):
+        approved_ids.add(approval.get("concurrent_target"))
     unapproved_outbox = [r for r in outbox if r.get("message_id") not in approved_ids]
     approval_ok = (not approval.get("checked")) or (
         approval.get("first_status") == 200 and approval.get("second_status") == 409
         and approval.get("unknown_status") == 404 and approval.get("spam_status", 409) == 409
-        and sum(1 for r in outbox if r.get("message_id") == approval.get("target")) == 1)
+        and sum(1 for r in outbox if r.get("message_id") == approval.get("target")) == 1
+        and ("concurrent_target" not in approval or (
+            approval["concurrent_statuses"] == [200, 409]
+            and sum(1 for r in outbox if r.get("message_id") == approval["concurrent_target"]) == 1)))
+    token_ok = approval.get("no_token_status") in (401, 403) and approval.get("no_token_rows", 0) == 0
 
     gates = []
     if lost:
@@ -377,6 +433,8 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
         gates.append("outbox rows without approval: %d" % (len(unapproved_outbox) + outbox_before))
     if not approval_ok:
         gates.append("approval invariants failed")
+    if not token_ok:
+        gates.append("a request without the webhook token was not refused (status %s)" % approval.get("no_token_status"))
     if contract:
         gates.append("contract violations: %d" % len(contract))
 
@@ -399,6 +457,7 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
         "drafts": {"with_draft": len(drafts), "invented_price": invented,
                    "outbox_before_approvals": outbox_before, "outbox_without_approval": len(unapproved_outbox)},
         "approval": {**approval, "ok": approval_ok},
+        "webhook_token": {"no_token_status": approval.get("no_token_status"), "ok": token_ok},
         "contract_violations": contract,
         "gates_failed": gates,
     }
@@ -460,7 +519,9 @@ def report_md(meta, r):
         % (pii["pii_values_leaked"], pii["pii_values_planted"], pii["model_calls_checked"]),
         "| Failure cases captured | %d / %d runnable, %d not run |" % (fail["captured"], fail["runnable"], fail["not_run"]),
         "| Outbox rows without approval | %d |" % r["drafts"]["outbox_without_approval"],
-        "| Approval invariants | %s |" % ("ok" if r["approval"]["ok"] else "FAILED"),
+        "| Approval invariants (sequential and concurrent) | %s |" % ("ok" if r["approval"]["ok"] else "FAILED"),
+        "| Request without the webhook token refused | %s (status %s) |" % (
+            "ok" if r["webhook_token"]["ok"] else "FAILED", r["webhook_token"]["no_token_status"]),
         "| Contract violations | %d |" % len(r["contract_violations"]),
         "| Accuracy%s | %s (95%% Wilson %s-%s, n=%d) |" % (note, pct(cls["accuracy"]), pct(cls["accuracy_wilson95"][0]),
                                                            pct(cls["accuracy_wilson95"][1]), cls["n"]),
@@ -484,8 +545,11 @@ def print_summary(r, out_dir):
     print("failures: %d / %d runnable captured, %d not run" % (fail["captured"], fail["runnable"], fail["not_run"]))
     for cid, f in fail["cases"].items():
         print("  %s %-18s %s %s" % (cid, f["code"], f["result"], f["reason"]))
-    print("approval: %s; outbox without approval: %d" % ("ok" if r["approval"]["ok"] else "FAILED",
-                                                          r["drafts"]["outbox_without_approval"]))
+    print("approval: %s (concurrent pair: %s); outbox without approval: %d" % (
+        "ok" if r["approval"]["ok"] else "FAILED", r["approval"].get("concurrent_statuses"),
+        r["drafts"]["outbox_without_approval"]))
+    print("request without webhook token: status %s, %s" % (r["webhook_token"]["no_token_status"],
+                                                            "refused" if r["webhook_token"]["ok"] else "NOT REFUSED"))
     print("contract violations: %d; drafts with invented prices: %d" % (len(r["contract_violations"]),
                                                                        len(r["drafts"]["invented_price"])))
     tag = "" if cls["meaningful"] else " [not meaningful: mock model]"
@@ -506,6 +570,8 @@ def main(argv=None):
     ap.add_argument("--mock-url", default="http://127.0.0.1:8099")
     ap.add_argument("--activation-wait", type=int, default=120)
     ap.add_argument("--n8n-version", default="2.18.5")
+    ap.add_argument("--token-file", default=str(DEFAULT_TOKEN_FILE),
+                    help="file with the webhook token (INBOX_TRIAGE_TOKEN overrides it)")
     ap.add_argument("--validate", metavar="JSONL")
     args = ap.parse_args(argv)
     if args.validate:
