@@ -13,6 +13,25 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Barandal (no frontera): solo los comandos de n8n que usa el proyecto, nunca --decrypted,
+# y nunca la carpeta vieja ~\.n8n. Quien corre el script tambien puede llamar a n8n.cmd directo.
+$permitidos = @('start', 'import:workflow', 'import:credentials', 'publish:workflow',
+                'unpublish:workflow', 'list:workflow', 'export:workflow')
+if ($N8nArgs.Count -eq 0 -or $permitidos -notcontains $N8nArgs[0]) {
+    Write-Output "arrancar.ps1: comando no permitido: '$($N8nArgs -join ' ')'. Permitidos: $($permitidos -join ', ')."
+    exit 2
+}
+if ($N8nArgs | Where-Object { $_ -match '(?i)decrypted' }) {
+    Write-Output "arrancar.ps1: --decrypted no se permite (escribiria las credenciales en claro)."
+    exit 2
+}
+$viejo = Join-Path $HOME '.n8n'
+if ([IO.Path]::GetFullPath($DataDir).TrimEnd('\') -ieq [IO.Path]::GetFullPath($viejo).TrimEnd('\')) {
+    Write-Output "arrancar.ps1: -DataDir no puede ser $viejo (instalacion vieja, clave expuesta)."
+    exit 2
+}
+
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 
 # Limpiar variables heredadas que abren de mas el nodo Code o cambian la base de datos.
