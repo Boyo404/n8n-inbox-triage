@@ -1,6 +1,6 @@
-# dev run r20261205T212636Z
+# dev run r20261205T213534Z
 
-Mode: mock. Label: mock-2-49-9-review. Commit: 6e6780710e7436a0fb157d3715d5ff9b6cfca2a0.
+Mode: mock. Label: mock-2-49-9-phones. Commit: 873adf3b932e417659dcaaba761ede72aa5a3e96.
 
 | Check | Result |
 |---|---|
@@ -14,7 +14,7 @@ Mode: mock. Label: mock-2-49-9-review. Commit: 6e6780710e7436a0fb157d3715d5ff9b6
 | Contract violations | 0 |
 | Accuracy (not meaningful: mock model) | 88.0% (95% Wilson 76.2%-94.4%, n=50) |
 | Macro-F1 (not meaningful: mock model) | 87.9% |
-| Latency p50 / p95 (not meaningful: mock model) | 0.1167 / 0.1444 s (n=50) |
+| Latency p50 / p95 (not meaningful: mock model) | 0.1142 / 0.1369 s (n=50) |
 
 Gates failed: none
 

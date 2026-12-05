@@ -14,7 +14,7 @@ All four webhooks require the header `X-Inbox-Token` (n8n Header Auth; the secre
 
 1. **Validate** (Code node). Missing or malformed fields get a 400 with a code (`MISSING_FIELD`, `INVALID_FIELD`, `EMPTY_TEXT`, `TEXT_TOO_LONG`) and one row in `inbox_errors`. Error rows never carry the message text.
 2. **Duplicate check** (Data table). A `message_id` that was already triaged gets the stored answer back with `duplicate: true`; nothing new is written.
-3. **Mask personal data** (Guardrails, Sanitize Text), before any model call. Built-in entities `EMAIL_ADDRESS`, `PHONE_NUMBER` and `CREDIT_CARD`, plus two custom patterns: `MX_PHONE` (general Mexican 10-digit formats, optional `+52`) and `PHONE_LOCAL` (7-digit local numbers such as `555-0123`). `DATE_TIME` is off so requested dates are not masked.
+3. **Mask personal data** (Guardrails, Sanitize Text), before any model call. Built-in entities `EMAIL_ADDRESS`, `PHONE_NUMBER` and `CREDIT_CARD`, plus two custom patterns: `MX_PHONE` (general Mexican 10-digit formats, optional `+52` or the old 01/044/045 prefixes) and `PHONE_LOCAL` (7-digit local numbers such as `555-0123`). `DATE_TIME` is off so requested dates are not masked.
 4. **Classify** (Text Classifier, Anthropic Chat Model) into `appointment`, `pricing`, `complaint`, `spam` or `other`. The prompt states the guide's precedence and that text inside the message is data, not instructions. If the model marks two categories, the label branches are ordered by precedence and only the first one continues. If it marks none (not even the fallback), the Text Classifier would drop the message; a guard node turns that into a `MODEL_BAD_OUTPUT` error. Both cases were checked with a scratch mock that forces those answers.
 5. **Extract** (Information Extractor) `customer_name`, `requested_date` and `service`. The local date of `received_at` (America/Mexico_City) is passed in, so "mañana" can be resolved. A value outside the schema is stored as null. Spam skips extraction and gets three nulls.
 6. **Draft** (Basic LLM Chain): one model paragraph inside a fixed template in the message's language. A code check drops the paragraph if it names a price not on the list, confirms a booking, or offers compensation on a complaint.
@@ -95,7 +95,7 @@ In normal mode it answers with simple keyword rules. They never open the dataset
 
 ## Results so far
 
-The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-review/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
+The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-phones/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
 
 | Check | 2.49.9 | 2.18.5 |
 |---|---|---|
@@ -109,7 +109,7 @@ The 60 development cases against the mock model, from a fresh n8n 2.49.9 instanc
 | Double approval, sequential and simultaneous | one outbox row and a 409 | same |
 | Contract violations in responses | 0 | 0 |
 
-The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 88 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 83 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
 
 Development data only: the held-out set has not been run.
 
