@@ -95,15 +95,16 @@ In normal mode it answers with simple keyword rules. They never open the dataset
 
 ## Results so far
 
-The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-case8/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
+The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-review/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
 
 | Check | 2.49.9 | 2.18.5 |
 |---|---|---|
 | Accepted messages that ended nowhere (lost) | 0 of 59 | 0 of 59 |
 | Messages in more than one place | 0 | 0 |
-| Planted contact and payment values that leaked (tables, responses, model request bodies) | 0 of 10, 162 model calls checked | 0 of 10, 155 model calls checked |
+| Planted contact and payment values that leaked (tables, responses, model request bodies) | 0 of 10, 164 model calls checked | 0 of 10, 155 model calls checked |
 | Failure cases captured as SPEC section 9 says | 10 of 10 (the unavailable-model case as `MODEL_TIMEOUT`, per the decision of 2026-12-05) | 10 of 10 (with the 502 expectation of that version) |
 | Classifier answers with no category / two categories | 502 `MODEL_BAD_OUTPUT` / one `complaint` row | same |
+| Model error that n8n does not retry (400 on every call) | 502 `MODEL_UNAVAILABLE`, one error row | not run |
 | Request without the webhook token | 403, no row | same |
 | Double approval, sequential and simultaneous | one outbox row and a 409 | same |
 | Contract violations in responses | 0 | 0 |

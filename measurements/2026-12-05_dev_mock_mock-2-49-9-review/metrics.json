@@ -143,7 +143,7 @@
       "model_calls": 0
     },
     "leaks": [],
-    "model_calls_checked": 162,
+    "model_calls_checked": 164,
     "surface_gaps": []
   },
   "failures": {
@@ -211,8 +211,8 @@
   "latency_s": {
     "meaningful": false,
     "n": 50,
-    "p50": 0.1174,
-    "p95": 0.2315
+    "p50": 0.1167,
+    "p95": 0.1444
   },
   "cost": {
     "computed": false,
@@ -230,8 +230,8 @@
     "second_status": 409,
     "spam_status": 409,
     "unknown_status": 404,
-    "target": "r20261205T211022Z-m-dev-001",
-    "concurrent_target": "r20261205T211022Z-m-dev-002",
+    "target": "r20261205T212636Z-m-dev-001",
+    "concurrent_target": "r20261205T212636Z-m-dev-002",
     "concurrent_statuses": [
       200,
       409
@@ -251,7 +251,7 @@
       "status": 502,
       "response": {
         "status": "error",
-        "message_id": "r20261205T211022Z-probe-no-category",
+        "message_id": "r20261205T212636Z-probe-no-category",
         "error_code": "MODEL_BAD_OUTPUT"
       },
       "triage_rows": 0,
@@ -262,7 +262,7 @@
       "status": 200,
       "response": {
         "status": "triaged",
-        "message_id": "r20261205T211022Z-probe-two-categories",
+        "message_id": "r20261205T212636Z-probe-two-categories",
         "label": "complaint",
         "fields": {
           "customer_name": null,
@@ -275,6 +275,17 @@
       },
       "triage_rows": 1,
       "error_rows": 0,
+      "ok": true
+    },
+    "rejected": {
+      "status": 502,
+      "response": {
+        "status": "error",
+        "message_id": "r20261205T212636Z-probe-rejected",
+        "error_code": "MODEL_UNAVAILABLE"
+      },
+      "triage_rows": 0,
+      "error_rows": 1,
       "ok": true
     },
     "ok": true

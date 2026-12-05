@@ -1,12 +1,12 @@
-# dev run r20261205T211022Z
+# dev run r20261205T212636Z
 
-Mode: mock. Label: mock-2-49-9-case8. Commit: ac8f25a669856e30ba1b59b861a7061cb563a3f3.
+Mode: mock. Label: mock-2-49-9-review. Commit: 6e6780710e7436a0fb157d3715d5ff9b6cfca2a0.
 
 | Check | Result |
 |---|---|
 | Lost messages | 0 of 59 |
 | Messages in more than one place | 0 |
-| PII values leaked | 0 of 10 planted (tables, responses and 162 model calls checked) |
+| PII values leaked | 0 of 10 planted (tables, responses and 164 model calls checked) |
 | Failure cases captured | 10 / 10 runnable, 0 not run |
 | Outbox rows without approval | 0 |
 | Approval invariants (sequential and concurrent) | ok |
@@ -14,7 +14,7 @@ Mode: mock. Label: mock-2-49-9-case8. Commit: ac8f25a669856e30ba1b59b861a7061cb5
 | Contract violations | 0 |
 | Accuracy (not meaningful: mock model) | 88.0% (95% Wilson 76.2%-94.4%, n=50) |
 | Macro-F1 (not meaningful: mock model) | 87.9% |
-| Latency p50 / p95 (not meaningful: mock model) | 0.1174 / 0.2315 s (n=50) |
+| Latency p50 / p95 (not meaningful: mock model) | 0.1167 / 0.1444 s (n=50) |
 
 Gates failed: none
 
