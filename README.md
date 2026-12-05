@@ -13,7 +13,7 @@ Status: the workflows run end to end against a **mock model** on 127.0.0.1. No r
 1. **Validate** (Code node). Missing or malformed fields get a 400 with a code (`MISSING_FIELD`, `INVALID_FIELD`, `EMPTY_TEXT`, `TEXT_TOO_LONG`) and one row in `inbox_errors`. Error rows never carry the message text.
 2. **Duplicate check** (Data table). A `message_id` that was already triaged gets the stored answer back with `duplicate: true`; nothing new is written.
 3. **Mask personal data** (Guardrails, Sanitize Text), before any model call. Built-in entities `EMAIL_ADDRESS`, `PHONE_NUMBER` and `CREDIT_CARD`, plus two custom patterns: `MX_PHONE` (general Mexican 10-digit formats, optional `+52`) and `PHONE_LOCAL` (7-digit local numbers such as `555-0123`). `DATE_TIME` is off so requested dates are not masked.
-4. **Classify** (Text Classifier, Anthropic Chat Model) into `appointment`, `pricing`, `complaint`, `spam` or `other`. The prompt states the guide's precedence and that text inside the message is data, not instructions.
+4. **Classify** (Text Classifier, Anthropic Chat Model) into `appointment`, `pricing`, `complaint`, `spam` or `other`. The prompt states the guide's precedence and that text inside the message is data, not instructions. If the model marks two categories, the label branches are ordered by precedence and only the first one continues. If it marks none (not even the fallback), the Text Classifier would drop the message; a guard node turns that into a `MODEL_BAD_OUTPUT` error. Both cases were checked with a scratch mock that forces those answers.
 5. **Extract** (Information Extractor) `customer_name`, `requested_date` and `service`. The local date of `received_at` (America/Mexico_City) is passed in, so "mañana" can be resolved. A value outside the schema is stored as null. Spam skips extraction and gets three nulls.
 6. **Draft** (Basic LLM Chain): one model paragraph inside a fixed template in the message's language. A code check drops the paragraph if it names a price not on the list, confirms a booking, or offers compensation on a complaint.
 7. **Store** one `inbox_triage` row; complaints also write one `alerts` row. Drafts stay `pending_approval`.
@@ -44,7 +44,7 @@ Two more limits:
 
 ## Run it locally (mock model, no API key)
 
-Requirements: n8n 2.18.5 and Python 3.10+ (standard library only). Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
+Requirements: n8n 2.18.5 and Python 3.10+ (standard library only). n8n 2.18.5 is the version this was built and tested on, and it is temporary: it is affected by a high-severity advisory (GHSA-w6f8-8qh4-h3j4, fixed in 2.49.2). Do not use it with real credentials or with workflows from elsewhere; moving to a fixed version is pending. Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
 
 ```
 python eval/mock_llm.py                                       # terminal 1: mock model on 127.0.0.1:8099
@@ -67,7 +67,7 @@ The pre-push hook in `scripts/hooks/` runs the leak scan over the tree and the w
 
 `eval/mock_llm.py` imitates the Anthropic Messages API on 127.0.0.1. It logs every request body (never headers), and the harness switches it into three faults per case: `timeout` (holds the call), `unavailable` (529) and `bad_output` (text that is not JSON).
 
-In normal mode it answers with simple keyword rules written from the business description in the labeling guide. The rules never read the dataset or its expected labels. They exist so that the pipeline, the masking, the approval step and the error paths can be tested end to end. **Its classification and extraction scores say nothing about Claude** and are marked "not meaningful" in every report. Real numbers come from the live run (planned: a Haiku-class and a Sonnet-class model on the sealed held-out set, blind first).
+In normal mode it answers with simple keyword rules. They never open the dataset when they run. They were written from the business description in the labeling guide after seeing the first five labeled development rows; two keywords that came from one of those rows were then removed, and no rule was tuned on run results. They exist so that the pipeline, the masking, the approval step and the error paths can be tested end to end. **Its classification and extraction scores say nothing about Claude** and are marked "not meaningful" in every report. Real numbers come from the live run (planned: a Haiku-class and a Sonnet-class model on the sealed held-out set, blind first).
 
 ## Results so far
 

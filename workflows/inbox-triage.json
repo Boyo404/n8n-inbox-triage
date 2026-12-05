@@ -820,7 +820,7 @@
         640
       ],
       "parameters": {
-        "jsCode": "// One row for inbox_errors (SPEC 3.3, 9). `detail` never carries the message text;\n// a parse failure can quote the model's output, so its detail is a fixed sentence.\nconst req = $('Validate request').first().json;\nconst prev = $prevNode.name;\nconst err = $input.first().json;\nconst STAGES = {\n  'Valid?': 'validate',\n  Classify: 'classify',\n  'Extract fields': 'extract',\n  'Draft paragraph': 'draft',\n  'Store triage': 'store',\n  'Store alert': 'store',\n};\nconst stage = STAGES[prev] || 'unhandled';\nlet code;\nlet detail;\nif (stage === 'validate') {\n  code = req.error_code;\n  detail = req.detail;\n} else if (stage === 'store') {\n  code = 'INTERNAL';\n  detail = `${prev}: data table write failed`;\n} else {\n  const message = String(err.error || '');\n  if (/parse|OUTPUT_PARSING|json/i.test(message)) {\n    code = 'MODEL_BAD_OUTPUT';\n    detail = `${prev}: the model output did not match the expected format`;\n  } else if (/timed? ?out|timeout|ETIMEDOUT/i.test(message)) {\n    code = 'MODEL_TIMEOUT';\n    detail = `${prev}: ${message.slice(0, 200)}`;\n  } else {\n    code = 'MODEL_UNAVAILABLE';\n    detail = `${prev}: ${message.slice(0, 200)}`;\n  }\n}\nreturn [{\n  json: {\n    message_id: req.message_id ?? null,\n    request_id: req.request_id || '',\n    error_code: code,\n    stage,\n    detail,\n    occurred_at: new Date().toISOString(),\n  },\n}];\n"
+        "jsCode": "// One row for inbox_errors (SPEC 3.3, 9). `detail` never carries the message text;\n// a parse failure can quote the model's output, so its detail is a fixed sentence.\nconst req = $('Validate request').first().json;\nconst prev = $prevNode.name;\nconst err = $input.first().json;\nconst STAGES = {\n  'Valid?': 'validate',\n  Classify: 'classify',\n  'No category guard': 'classify',\n  'Extract fields': 'extract',\n  'Draft paragraph': 'draft',\n  'Store triage': 'store',\n  'Store alert': 'store',\n};\nconst stage = STAGES[prev] || 'unhandled';\nlet code;\nlet detail;\nif (stage === 'validate') {\n  code = req.error_code;\n  detail = req.detail;\n} else if (err.error_code) {\n  code = err.error_code;\n  detail = err.detail;\n} else if (stage === 'store') {\n  code = 'INTERNAL';\n  detail = `${prev}: data table write failed`;\n} else {\n  const message = String(err.error || '');\n  if (/parse|OUTPUT_PARSING|json/i.test(message)) {\n    code = 'MODEL_BAD_OUTPUT';\n    detail = `${prev}: the model output did not match the expected format`;\n  } else if (/timed? ?out|timeout|ETIMEDOUT/i.test(message)) {\n    code = 'MODEL_TIMEOUT';\n    detail = `${prev}: ${message.slice(0, 200)}`;\n  } else {\n    code = 'MODEL_UNAVAILABLE';\n    detail = `${prev}: ${message.slice(0, 200)}`;\n  }\n}\nreturn [{\n  json: {\n    message_id: req.message_id ?? null,\n    request_id: req.request_id || '',\n    error_code: code,\n    stage,\n    detail,\n    occurred_at: new Date().toISOString(),\n  },\n}];\n"
       }
     },
     {
@@ -866,6 +866,19 @@
         "options": {
           "responseCode": "={{ ({ MISSING_FIELD: 400, INVALID_FIELD: 400, EMPTY_TEXT: 400, TEXT_TOO_LONG: 400, MODEL_TIMEOUT: 504, MODEL_UNAVAILABLE: 502, MODEL_BAD_OUTPUT: 502 })[$('Error row').first().json.error_code] ?? 500 }}"
         }
+      }
+    },
+    {
+      "id": "7c35d46e-65cb-5f19-b97f-c628eb828967",
+      "name": "No category guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        900
+      ],
+      "parameters": {
+        "jsCode": "// The Text Classifier drops the item when the model marks no category and not the\n// fallback either, and then nothing would answer the webhook. n8n's v1 order runs one\n// branch to its end before the next, and this node sits below the classifier, so it runs\n// after the classifier's branch has finished. If no label and no error came out of it,\n// the silence becomes a MODEL_BAD_OUTPUT error.\nif ($('Resolve label').isExecuted || $('Error row').isExecuted) return [];\nreturn [{ json: { error_code: 'MODEL_BAD_OUTPUT', detail: 'Classify: the model marked no category and not the fallback' } }];\n"
       }
     },
     {
@@ -1143,6 +1156,22 @@
         [
           {
             "node": "Classify",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "No category guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No category guard": {
+      "main": [
+        [
+          {
+            "node": "Error row",
             "type": "main",
             "index": 0
           }

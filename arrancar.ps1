@@ -3,8 +3,9 @@
 # Uso:   powershell -NoProfile -ExecutionPolicy Bypass -File .\arrancar.ps1
 # Abrir: http://127.0.0.1:5680   (detener: Ctrl+C en esta ventana)
 # -DataDir permite otra carpeta de datos (pruebas desechables).
-# -N8nArgs corre otro comando de n8n con el mismo entorno, p. ej. -N8nArgs import:workflow,--input=x.json
-#   (lo usa scripts\instalar.ps1; con n8n apagada).
+# -N8nArgs corre otro comando de n8n con el mismo entorno (con n8n apagada). Solo desde PowerShell,
+#   p. ej. & .\arrancar.ps1 -N8nArgs @('import:workflow','--input=x.json'); con -File llega como una
+#   sola cadena. Lo usa scripts\instalar.ps1.
 param(
     [string]$DataDir = (Join-Path $PSScriptRoot '.n8n-data'),
     [int]$Port = 5680,

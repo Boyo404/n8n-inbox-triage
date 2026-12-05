@@ -19,9 +19,10 @@ Fault modes (SPEC section 11.2)
   bad_output   answers 200 with text that is not JSON
 
 In normal mode the answers come from the deterministic rules in `rules`
-below. They look only at the text the workflow sends to the model, written
-from the business description in data/LABELING_GUIDE.md. They never read
-the dataset or its expected labels. They exist so the workflow can run end to
+below. They look only at the text the workflow sends to the model and never
+open the dataset. They were written from data/LABELING_GUIDE.md after the
+author had seen the first five labeled development rows; two keywords taken
+from one of those rows were removed, and no rule was tuned on run results. They exist so the workflow can run end to
 end without a real model; the accuracy they reach means nothing about Claude.
 
 Every request body is logged (never the headers, so never the API key). The
@@ -76,7 +77,7 @@ SPAM_WORDS = [
     r"https?://\S+", r"unsubscribe", r"limited offer", r"oferta exclusiva para tu negocio",
 ]
 COMPLAINT_WORDS = [
-    r"me quedo", r"me quedaron", r"quedo (mal|horrible|disparejo|naranja)", r"disparej[oa]s?", r"naranjas?",
+    r"me quedo", r"me quedaron", r"quedo (mal|horrible|disparejo)", r"disparej[oa]s?",
     r"me cobraron", r"cobro doble", r"cobraron (dos veces|doble)", r"charged (me )?twice", r"double charged",
     r"overcharged", r"reembolso", r"devolucion", r"refund", r"queja", r"complaint", r"complain",
     r"decepcionad[oa]", r"disappointed", r"inconforme", r"molest[oa]", r"upset", r"unhappy", r"not happy",
@@ -87,7 +88,7 @@ COMPLAINT_WORDS = [
     r"faded", r"chipped", r"uneven", r"damaged", r"danad[oa]", r"maltratad[oa]",
     r"espere (mas de|una hora|\d+)", r"waited (for )?(over|more than|an hour|\d+)",
     r"me dejaron esperando", r"kept me waiting", r"nadie me atendio", r"no one (helped|attended)",
-    r"arreglar(las|lo|la)?", r"fix (it|this|my)", r"redo",
+    r"fix (it|this|my)", r"redo",
 ]
 APPOINTMENT_WORDS = [
     r"cita", r"citas", r"agendar", r"agenda(r)?me", r"reservar", r"reservacion", r"apartar", r"espacio",
