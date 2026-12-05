@@ -185,8 +185,8 @@
       },
       "dev-058": {
         "code": "MODEL_UNAVAILABLE",
-        "result": "missed",
-        "reason": "status 500, expected [502]"
+        "result": "captured",
+        "reason": ""
       },
       "dev-059": {
         "code": "MODEL_BAD_OUTPUT",
@@ -199,7 +199,7 @@
         "reason": ""
       }
     },
-    "captured": 9,
+    "captured": 10,
     "runnable": 10,
     "not_run": 0
   },
@@ -211,8 +211,8 @@
   "latency_s": {
     "meaningful": false,
     "n": 50,
-    "p50": 0.1399,
-    "p95": 0.1921
+    "p50": 0.1174,
+    "p95": 0.2315
   },
   "cost": {
     "computed": false,
@@ -230,8 +230,8 @@
     "second_status": 409,
     "spam_status": 409,
     "unknown_status": 404,
-    "target": "r20261205T210044Z-m-dev-001",
-    "concurrent_target": "r20261205T210044Z-m-dev-002",
+    "target": "r20261205T211022Z-m-dev-001",
+    "concurrent_target": "r20261205T211022Z-m-dev-002",
     "concurrent_statuses": [
       200,
       409
@@ -245,15 +245,13 @@
     "ok": true
   },
   "contract_violations": [],
-  "gates_failed": [
-    "failure cases not captured: 1"
-  ],
+  "gates_failed": [],
   "classifier_probes": {
     "no_category": {
       "status": 502,
       "response": {
         "status": "error",
-        "message_id": "r20261205T210044Z-probe-no-category",
+        "message_id": "r20261205T211022Z-probe-no-category",
         "error_code": "MODEL_BAD_OUTPUT"
       },
       "triage_rows": 0,
@@ -264,7 +262,7 @@
       "status": 200,
       "response": {
         "status": "triaged",
-        "message_id": "r20261205T210044Z-probe-two-categories",
+        "message_id": "r20261205T211022Z-probe-two-categories",
         "label": "complaint",
         "fields": {
           "customer_name": null,

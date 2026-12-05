@@ -1,12 +1,12 @@
 {
-  "run_id": "r20261205T210044Z",
-  "started": "2026-12-05T21:00:44.756903+00:00",
-  "ended": "2026-12-05T21:03:19.018766+00:00",
+  "run_id": "r20261205T211022Z",
+  "started": "2026-12-05T21:10:22.533511+00:00",
+  "ended": "2026-12-05T21:12:55.659856+00:00",
   "split": "dev",
   "mode": "mock",
-  "label": "mock-2-49-9",
+  "label": "mock-2-49-9-case8",
   "git": {
-    "commit": "12808dfe1b8c3e5e758d7d23e6a3c8bcf59e75c3",
+    "commit": "ac8f25a669856e30ba1b59b861a7061cb563a3f3",
     "workflows_or_eval_dirty": false
   },
   "workflow_sha256": {
