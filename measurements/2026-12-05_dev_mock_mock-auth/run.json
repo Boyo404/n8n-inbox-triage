@@ -1,0 +1,26 @@
+{
+  "run_id": "r20261205T203951Z",
+  "started": "2026-12-05T20:39:51.360045+00:00",
+  "ended": "2026-12-05T20:41:18.193749+00:00",
+  "split": "dev",
+  "mode": "mock",
+  "label": "mock-auth",
+  "git": {
+    "commit": "3e514021f7931b037101e653ab3ed5116e316cd8",
+    "workflows_or_eval_dirty": false
+  },
+  "workflow_sha256": {
+    "approve.json": "f638429ed9573068046d112272e096191b4e0eb6885a4672407f83141b3fdf8c",
+    "error-handler.json": "a1ba3d5ea6ff7f77ad94b1e6ee3d955dfb947597097e732ce295b18b5a15ea61",
+    "export.json": "f34fe12aef795842d5744a62f300562adab957cc5c6b468dd745c124c36ca73c",
+    "inbox-triage.json": "85f752e3956c09100e21371b784fa72281a27c5c599305f25672cf1cc7d1b76b",
+    "setup.json": "d57bb0d1412620810a754ed46b3529ba5d444087cc58b005d308105b1a3bd641"
+  },
+  "dataset_sha256": "8f1d2d0f83c275421066d568a761a88db0f5413799be4157b915dc42163f11f4",
+  "n8n_version": "2.18.5",
+  "model_ids": [
+    "claude-haiku-4-5"
+  ],
+  "model_note": "mock server (eval/mock_llm.py); the model id is the one configured in the workflow",
+  "blind": null
+}

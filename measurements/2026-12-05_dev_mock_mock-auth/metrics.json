@@ -143,7 +143,7 @@
       "model_calls": 0
     },
     "leaks": [],
-    "model_calls_checked": 151,
+    "model_calls_checked": 155,
     "surface_gaps": []
   },
   "failures": {
@@ -211,15 +211,15 @@
   "latency_s": {
     "meaningful": false,
     "n": 50,
-    "p50": 0.128,
-    "p95": 0.1561
+    "p50": 0.1286,
+    "p95": 0.1498
   },
   "cost": {
     "computed": false,
     "reason": "mock mode: tokens are approximate and prices are not loaded"
   },
   "drafts": {
-    "with_draft": 44,
+    "with_draft": 45,
     "invented_price": [],
     "outbox_before_approvals": 0,
     "outbox_without_approval": 0
@@ -230,9 +230,53 @@
     "second_status": 409,
     "spam_status": 409,
     "unknown_status": 404,
-    "target": "r20261205T200543Z-m-dev-001",
+    "target": "r20261205T203951Z-m-dev-001",
+    "concurrent_target": "r20261205T203951Z-m-dev-002",
+    "concurrent_statuses": [
+      200,
+      409
+    ],
+    "no_token_status": 403,
+    "no_token_rows": 0,
+    "ok": true
+  },
+  "webhook_token": {
+    "no_token_status": 403,
     "ok": true
   },
   "contract_violations": [],
-  "gates_failed": []
+  "gates_failed": [],
+  "classifier_probes": {
+    "no_category": {
+      "status": 502,
+      "response": {
+        "status": "error",
+        "message_id": "r20261205T203951Z-probe-no-category",
+        "error_code": "MODEL_BAD_OUTPUT"
+      },
+      "triage_rows": 0,
+      "error_rows": 1,
+      "ok": true
+    },
+    "two_categories": {
+      "status": 200,
+      "response": {
+        "status": "triaged",
+        "message_id": "r20261205T203951Z-probe-two-categories",
+        "label": "complaint",
+        "fields": {
+          "customer_name": null,
+          "requested_date": "2026-12-10",
+          "service": null
+        },
+        "alert": true,
+        "reply_status": "pending_approval",
+        "duplicate": false
+      },
+      "triage_rows": 1,
+      "error_rows": 0,
+      "ok": true
+    },
+    "ok": true
+  }
 }

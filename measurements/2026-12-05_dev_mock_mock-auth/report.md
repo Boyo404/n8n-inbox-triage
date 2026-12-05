@@ -1,19 +1,20 @@
-# dev run r20261205T200543Z
+# dev run r20261205T203951Z
 
-Mode: mock. Label: mock-plumbing. Commit: 605bccf53fa6722cf37cb84dac2af1c540187b59.
+Mode: mock. Label: mock-auth. Commit: 3e514021f7931b037101e653ab3ed5116e316cd8.
 
 | Check | Result |
 |---|---|
 | Lost messages | 0 of 59 |
 | Messages in more than one place | 0 |
-| PII values leaked | 0 of 10 planted (tables, responses and 151 model calls checked) |
+| PII values leaked | 0 of 10 planted (tables, responses and 155 model calls checked) |
 | Failure cases captured | 10 / 10 runnable, 0 not run |
 | Outbox rows without approval | 0 |
-| Approval invariants | ok |
+| Approval invariants (sequential and concurrent) | ok |
+| Request without the webhook token refused | ok (status 403) |
 | Contract violations | 0 |
 | Accuracy (not meaningful: mock model) | 88.0% (95% Wilson 76.2%-94.4%, n=50) |
 | Macro-F1 (not meaningful: mock model) | 87.9% |
-| Latency p50 / p95 (not meaningful: mock model) | 0.128 / 0.1561 s (n=50) |
+| Latency p50 / p95 (not meaningful: mock model) | 0.1286 / 0.1498 s (n=50) |
 
 Gates failed: none
 

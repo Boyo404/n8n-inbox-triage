@@ -1,6 +1,6 @@
 # SPEC — n8n inbox triage (working name)
 
-Version 1, 2026-12-05. Status: specification only. No workflow, prompt or harness code exists yet. Every number this project reports will come from a raw file in `measurements/`. This spec promises no target scores except two invariants: zero lost messages and zero personal-data leaks. Any leak that does occur gets published.
+Version 1.1, 2026-12-05 (version 1 was written before any workflow existed; the changes are listed in §13). Every number this project reports will come from a raw file in `measurements/`. This spec promises no target scores except two invariants: zero lost messages and zero personal-data leaks. Any leak that does occur gets published.
 
 ## 1. Scope
 
@@ -18,7 +18,7 @@ An external harness (`eval/run.py`) sends a labeled dataset to the webhook and m
 
 Out of scope: retrieval (RAG), real email or WhatsApp delivery, multi-tenant use, any public deployment.
 
-**Target runtime:** n8n 2.18.5 (`n8n-nodes-base` 2.18.3, `@n8n/n8n-nodes-langchain` 2.18.4). Nodes used: Webhook, Respond to Webhook, Code (JavaScript), Guardrails, Text Classifier, Information Extractor, Anthropic Chat Model, Data table, Error Trigger.
+**Target runtime:** n8n 2.18.5 (`n8n-nodes-base` 2.18.3, `@n8n/n8n-nodes-langchain` 2.18.4). Built and measured on it; it is affected by GHSA-w6f8-8qh4-h3j4 (fixed in 2.49.2), and moving to a fixed version, with the checks in §12 repeated, is pending. Nodes used: Webhook, Respond to Webhook, Code (JavaScript), Guardrails, Text Classifier, Information Extractor, Basic LLM Chain, Anthropic Chat Model, Data table, Error Trigger, Schedule Trigger, Set, IF.
 
 ## 2. Workflows
 
@@ -27,7 +27,8 @@ Out of scope: retrieval (RAG), real email or WhatsApp delivery, multi-tenant use
 | `workflows/inbox-triage.json` | `POST /webhook/inbox-triage` | Main pipeline (§3-§8) |
 | `workflows/approve.json` | `POST /webhook/inbox-triage/approve` | Human approval of drafts (§8) |
 | `workflows/export.json` | `GET /webhook/inbox-triage/export` | Read-only dump of the tables for the harness (§3.4). Local and CI only |
-| `workflows/error-handler.json` | Error Trigger | Backstop: logs any execution that fails outside the handled branches (§9) |
+| `workflows/error-handler.json` | Error Trigger; Schedule (15 s) | Backstop: logs any execution that fails outside the handled branches, and sweeps in-flight markers of executions that never finished (§9) |
+| `workflows/setup.json` | `POST /webhook/inbox-triage/setup` | Creates the five data tables on a new instance; idempotent |
 
 Exported workflow JSON contains no credentials. The credential is created in the UI or imported in CI from a file that is never committed (`credentials*.json` is git-ignored).
 
@@ -54,6 +55,8 @@ Exported workflow JSON contains no credentials. The credential is created in the
 | `text` | yes | string; after trimming, 1-4,000 characters | `MISSING_FIELD` / `INVALID_FIELD` / `EMPTY_TEXT` / `TEXT_TOO_LONG` |
 
 Unknown extra keys are ignored. The webhook responds through a Respond to Webhook node, after processing ends.
+
+Every webhook (triage, approve, export, setup) requires the header `X-Inbox-Token` (n8n Header Auth). The secret is generated locally and never committed. A missing or wrong token gets n8n's 403 before the workflow starts, so nothing is logged. CORS `Allowed Origins` is fixed to `http://127.0.0.1:5680`.
 
 ### 3.2 Output: webhook response
 
@@ -86,7 +89,8 @@ The response never echoes `text`, masked or not.
 | 422 | (n8n's own body) | `INVALID_JSON`, returned by n8n before the workflow starts (§9) |
 | 502 | `error` | `MODEL_UNAVAILABLE`, `MODEL_BAD_OUTPUT` |
 | 504 | `error` | `MODEL_TIMEOUT` |
-| 500 | (n8n's own body) | Unhandled failure. The error handler still logs it as `INTERNAL` |
+| 403 | (n8n's own body) | Missing or wrong `X-Inbox-Token`, before the workflow starts |
+| 500 | (n8n's own body) | Unhandled failure, logged by the error handler as `INTERNAL`; also the 60 s workflow timeout, logged by the sweeper as `MODEL_TIMEOUT` (§9) |
 
 ### 3.3 Tables (n8n Data tables)
 
@@ -111,6 +115,7 @@ The response never echoes `text`, masked or not.
 | `input_tokens`, `output_tokens` | number, nullable | summed over the LLM calls for this message, if the nodes expose usage (§12) |
 | `workflow_version` | string | semantic version set in the workflow, e.g. `0.1.0` |
 | `triaged_at` | string | ISO timestamp |
+| `decision_execution` | string, nullable | id of the approve execution that decided the draft; makes the decision a conditional update (§8) |
 
 **`inbox_errors`**: one row per failed request.
 
@@ -124,6 +129,8 @@ The response never echoes `text`, masked or not.
 | `occurred_at` | string | ISO timestamp |
 
 **`alerts`**: `message_id`, `label`, `created_at`, `acknowledged` (boolean). One row per complaint.
+
+**`inflight`**: `execution_id`, `message_id`, `request_id`, `started_at`. Written when a message is accepted and deleted when its execution ends. A marker older than 75 s belongs to an execution that never finished (§9).
 
 **`outbox`**: `message_id`, `reply_text`, `approved_by`, `approved_at`. Only the approve workflow writes here.
 
@@ -241,6 +248,8 @@ Two layers:
 - **Backstop.** The workflow's Error Workflow is `error-handler.json`. It writes `inbox_errors` with `stage = unhandled` and code `INTERNAL`, or `MODEL_TIMEOUT` when the execution was stopped by the workflow timeout.
 
 Timeouts: the Anthropic Chat Model node in 2.18.5 has no timeout option (only max tokens, temperature, top K, top P and thinking). The limit is therefore the workflow setting "Timeout Workflow", set to **60 s**. The harness waits **120 s** per request.
+
+Measured on 2.18.5: when the timeout cancels an execution, the client gets n8n's own 500 and the Error Workflow does **not** run (`workflow-runner.js` returns early for cancellations). The error workflow therefore also runs a sweeper every 15 s that logs `MODEL_TIMEOUT`, `stage = unhandled`, for in-flight markers older than 75 s. If the model marks no category and not the fallback, the Text Classifier drops the item; a guard node logs it as `MODEL_BAD_OUTPUT` (502). Guardrails stays on "stop workflow": in Sanitize mode it drops failed items instead of routing them to the error output.
 
 | # | Code | Trigger | Expected response | Expected rows | Runs in |
 |---|---|---|---|---|---|
@@ -369,11 +378,19 @@ CI never reads the holdout contents beyond `--validate`, which does not print ro
 
 ## 12. Open items (verify before relying on them)
 
-- Case 1 (`INVALID_JSON`): the 422 behaviour was read in the installed source, not run.
-- Whether a workflow timeout during an LLM call triggers the Error Workflow and what HTTP status the waiting client gets.
+- Resolved on 2.18.5 (2026-12-05): case 1 answers 422 before the workflow (run); a timeout gives n8n's 500 without the Error Workflow (run; see §9); a model answer with no category is caught by the guard, two categories keep the higher-precedence one, and the fallback maps to `other` (run with a forcing mock); the "Custom Regex" option works (run).
+- Case 1 (`INVALID_JSON`) on the pinned version: repeat.
 - Whether Text Classifier and Information Extractor expose token usage to later nodes. If not, `input_tokens`/`output_tokens` stay null and cost comes only from the proxy log.
-- How Text Classifier handles a model answer outside the five labels (its fallback option), and whether that should map to `MODEL_BAD_OUTPUT` or to `other`.
 - No officially reserved fictional range for Mexican phone numbers was found. The convention "digits after the area code start with `000`" must be checked **before the dataset is written**: changing it later means rewriting the holdout and breaking the seal.
-- The "Custom Regex" option is available in the Sanitize Text operation, according to the 2.18.5 source (`description.js` and `actions/process.js`). It has not been tried in the UI.
 - The `n8nio/n8n:2.18.5` image has not been pulled or tested.
 - Publishing the exported workflow JSON in a public repository under the n8n Sustainable Use License has not been confirmed with n8n.
+
+## 13. Changes in version 1.1
+
+- Added: `setup.json`, the `inflight` table, the timeout sweeper and the no-category guard (§2, §3.3, §9), because of n8n behaviour measured on 2.18.5.
+- Added: Header Auth (`X-Inbox-Token`) and a fixed CORS origin on every webhook (§3.1), after the security review of phase 2.
+- Added: `decision_execution` in `inbox_triage` (§3.3); approval is a conditional update, and the harness also approves one draft from two threads at once (§8).
+- Changed: Guardrails stays on "stop workflow", not "continue (using error output)" (§9).
+- Changed: the draft paragraph comes from a Basic LLM Chain node (§1 listed no node for it).
+- Added: a second custom pattern, `PHONE_LOCAL`, for US/Canada numbers without area code; `MX_PHONE` also covers numbers dictated in pairs (§6.1).
+- The mock is `eval/mock_llm.py` (§11.2 said `mock_model.py`).

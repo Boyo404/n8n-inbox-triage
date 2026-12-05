@@ -8,6 +8,8 @@ Status: the workflows run end to end against a **mock model** on 127.0.0.1. No r
 
 ## What the workflow does
 
+All four webhooks require the header `X-Inbox-Token` (n8n Header Auth; the secret is generated locally and never enters the repo) and answer 403 without it. Their CORS origin is fixed to `http://127.0.0.1:5680`, so a web page open in a browser cannot read their responses.
+
 `POST /webhook/inbox-triage` with `message_id`, `channel`, `received_at` and `text`:
 
 1. **Validate** (Code node). Missing or malformed fields get a 400 with a code (`MISSING_FIELD`, `INVALID_FIELD`, `EMPTY_TEXT`, `TEXT_TOO_LONG`) and one row in `inbox_errors`. Error rows never carry the message text.
@@ -18,7 +20,7 @@ Status: the workflows run end to end against a **mock model** on 127.0.0.1. No r
 6. **Draft** (Basic LLM Chain): one model paragraph inside a fixed template in the message's language. A code check drops the paragraph if it names a price not on the list, confirms a booking, or offers compensation on a complaint.
 7. **Store** one `inbox_triage` row; complaints also write one `alerts` row. Drafts stay `pending_approval`.
 
-`POST /webhook/inbox-triage/approve` with `message_id`, `decision`, `approver` and an optional `edited_reply` is the human step. Only a pending draft can be decided (409 otherwise, 404 if unknown). Approval writes the single `outbox` row; nothing leaves the machine.
+`POST /webhook/inbox-triage/approve` with `message_id`, `decision`, `approver` and an optional `edited_reply` is the human step. Only a pending draft can be decided (409 otherwise, 404 if unknown). The decision is a conditional update that only matches a pending row and stamps it with the execution id, so two approvals that arrive at the same moment give one 200, one 409 and one `outbox` row (the harness checks it; in ten races of three simultaneous calls, every race gave exactly one outbox row). Approval writes the single `outbox` row; nothing leaves the machine.
 
 | File | Purpose |
 |---|---|
@@ -48,10 +50,17 @@ Requirements: n8n 2.18.5 and Python 3.10+ (standard library only). n8n 2.18.5 is
 
 ```
 python eval/mock_llm.py                                       # terminal 1: mock model on 127.0.0.1:8099
-python scripts/mock_credential.py --out ..\cred-mock.json     # fake credential, outside the repo
-powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Credential ..\cred-mock.json   # n8n stopped
+python scripts/mock_credential.py --out ..\cred-local.json    # webhook token + fake model key, outside the repo
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Credential ..\cred-local.json  # n8n stopped
 powershell -ExecutionPolicy Bypass -File arrancar.ps1         # terminal 2: n8n on 127.0.0.1:5680
 python eval/run.py --split dev --mode mock --label local      # sends the 60 dev cases, writes measurements/
+```
+
+`mock_credential.py` creates the webhook token in `.n8n-data/webhook-token.txt` (git-ignored) the first time and reuses it afterwards; `run.py` reads the same file, or `INBOX_TRIAGE_TOKEN` if set. Any other client must send the token as `X-Inbox-Token`.
+
+`arrancar.ps1 -N8nArgs` only runs `start`, `import:workflow`, `import:credentials`, `publish:workflow`, `unpublish:workflow`, `list:workflow` and `export:workflow`, never with `--decrypted`. This is a guard rail against mistakes, not a security boundary.
+
+```
 ```
 
 Unit tests and the leak scan:
@@ -63,6 +72,14 @@ python scripts/check_leaks.py
 
 The pre-push hook in `scripts/hooks/` runs the leak scan over the tree and the whole history and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`, which stays sealed until the blind run.
 
+## Before real data
+
+None of this is needed for the mock runs, and all of it is needed before a real key or a real message:
+
+- **Execution history.** n8n stores every execution's data, including the raw webhook body before masking, in its local database. The main workflow keeps manual executions (`saveManualExecutions: true`) to make debugging in the editor easier. For real data, stop saving successful executions (`EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, `EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false`), and prune the rest (`EXECUTIONS_DATA_PRUNE=true` with a short `EXECUTIONS_DATA_MAX_AGE`, in hours). These variable names come from n8n's configuration package; their effect has not been tested here.
+- **Harness-only endpoints.** `export` and `setup` exist for the harness. Unpublish them (`unpublish:workflow`) outside harness runs.
+- **n8n version.** Move to a version that fixes GHSA-w6f8-8qh4-h3j4 (see Requirements) and repeat the checks listed in `ENTORNO.md`.
+
 ## The mock model
 
 `eval/mock_llm.py` imitates the Anthropic Messages API on 127.0.0.1. It logs every request body (never headers), and the harness switches it into three faults per case: `timeout` (holds the call), `unavailable` (529) and `bad_output` (text that is not JSON).
@@ -71,18 +88,20 @@ In normal mode it answers with simple keyword rules. They never open the dataset
 
 ## Results so far
 
-One run: the 60 development cases against the mock model, from a fresh n8n instance (`measurements/2026-12-05_dev_mock_mock-plumbing/`). It tests the plumbing, not the model.
+One run: the 60 development cases against the mock model, from a fresh n8n 2.18.5 instance (`measurements/2026-12-05_dev_mock_mock-auth/`). It tests the plumbing, not the model.
 
 | Check | Result |
 |---|---|
 | Accepted messages that ended nowhere (lost) | 0 of 59 (the 60th case is invalid JSON, rejected by n8n before the workflow) |
 | Messages in more than one place | 0 |
-| Planted contact and payment values that leaked | 0 of 10, checked in the four tables, every webhook response and all 151 model request bodies |
+| Planted contact and payment values that leaked | 0 of 10, checked in the four tables, every webhook response and all 155 model request bodies |
 | Failure cases captured as SPEC section 9 says | 10 of 10 (model faults run only against the mock) |
-| Outbox rows without an approval call | 0; double approval gave one outbox row and a 409 |
+| Classifier answers with no category / two categories | 502 `MODEL_BAD_OUTPUT` / one `complaint` row, as expected |
+| Request without the webhook token | 403, no row |
+| Outbox rows without an approval call | 0; double approval, one after the other and at the same moment, gave one outbox row and a 409 |
 | Contract violations in responses | 0 |
 
-The timeout case answered n8n's own 500 after 60 s, and the sweeper logged it as `MODEL_TIMEOUT` 85 s after it started (markers count as stale after 75 s and the sweep runs every 15 s). Classification and extraction scores from this run are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+The timeout case answered n8n's own 500 after 60 s, and the sweeper logged it as `MODEL_TIMEOUT` 76 s after it started (markers count as stale after 75 s and the sweep runs every 15 s). Classification and extraction scores from this run are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
 
 Development data only: the held-out set has not been run.
 
