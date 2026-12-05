@@ -1,0 +1,7 @@
+{
+  "note": "USD per million tokens. Filled in before the first live run from the official pricing page, with its URL and the date it was checked. Until then cost is not computed.",
+  "models": {
+    "claude-haiku-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
+    "claude-sonnet-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null}
+  }
+}

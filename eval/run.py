@@ -1,0 +1,525 @@
+"""Harness: sends a labeled split to the workflow and measures it (SPEC section 11).
+
+    python eval/run.py --split dev --mode mock --label <name> [--base-url http://127.0.0.1:5680]
+                       [--mock-url http://127.0.0.1:8099]
+    python eval/run.py --validate data/dev.jsonl
+
+Standard library only. It talks to n8n and the mock on 127.0.0.1 and nowhere else.
+Exit codes: 0 ok; 1 a gate failed (SPEC 11.4); 2 usage error, seal mismatch or a
+service that does not answer.
+
+Live mode (real model through the logging proxy) is phase 4 and is not implemented
+here; this version runs in mock mode only.
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import metrics as M  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+SPLIT_FILES = {"dev": DATA / "dev.jsonl", "holdout": DATA / "holdout.jsonl"}
+SEAL_FILE = DATA / "HOLDOUT.sha256"
+WORKFLOW_DIR = ROOT / "workflows"
+INJECT_MODES = {"model_timeout": "timeout", "model_unavailable": "unavailable", "model_bad_output": "bad_output"}
+REQUEST_TIMEOUT = 120  # seconds per request (SPEC 9)
+SETTLE_TIMEOUT = 120  # seconds to wait for the sweeper after the last case
+RESERVED_EMAIL = (".example.com", ".example.org", ".example.net", ".test", ".example")
+GUIDE_QUOTAS = {
+    "dev": {"rows": 60, "classify": 50, "failure": 10, "pii_rows": 8},
+    "holdout": {"rows": 140, "classify": 130, "failure": 10, "pii_rows": 20},
+}
+FAILURE_CODES = ("INVALID_JSON", "MISSING_FIELD", "INVALID_FIELD", "EMPTY_TEXT", "TEXT_TOO_LONG",
+                 "MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "MODEL_BAD_OUTPUT", "DUPLICATE")
+
+
+# --------------------------------------------------------------------------
+# Files
+# --------------------------------------------------------------------------
+
+def sha256_file(path):
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+def check_seal(path=None, seal=None):
+    """True if the holdout matches the hash recorded in data/HOLDOUT.sha256."""
+    path = pathlib.Path(path or SPLIT_FILES["holdout"])
+    seal = pathlib.Path(seal or SEAL_FILE)
+    expected = seal.read_text(encoding="ascii").split()[0].strip().lower()
+    return sha256_file(path) == expected
+
+
+def load_rows(path):
+    with open(path, encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
+
+
+# --------------------------------------------------------------------------
+# --validate (no network; prints counts and problems, never row contents)
+# --------------------------------------------------------------------------
+
+def validate_rows(rows, split):
+    """Checks rows against LABELING_GUIDE.md sections 2, 3 and 8. Returns a list of problems."""
+    problems = []
+    prefix = "dev" if split == "dev" else "hold"
+    seen = set()
+    for i, row in enumerate(rows, 1):
+        where = "line %d" % i
+        expected_id = "%s-%03d" % (prefix, i)
+        if row.get("id") != expected_id:
+            problems.append("%s: id is not %s" % (where, expected_id))
+        if row.get("id") in seen:
+            problems.append("%s: duplicate id" % where)
+        seen.add(row.get("id"))
+        if row.get("split") != split:
+            problems.append("%s: split is not %s" % (where, split))
+        if row.get("lang") not in ("es", "en", "mixed"):
+            problems.append("%s: lang" % where)
+        exp = row.get("expected") or {}
+        kind = exp.get("kind")
+        if kind not in ("classify", "failure"):
+            problems.append("%s: expected.kind" % where)
+            continue
+        if set((exp.get("fields") or {}).keys()) != set(M.FIELDS):
+            problems.append("%s: expected.fields keys" % where)
+        req = row.get("request")
+        if row.get("raw_body") is None:
+            if not isinstance(req, dict):
+                problems.append("%s: request missing" % where)
+                continue
+            if req.get("message_id") != "m-" + str(row.get("id")):
+                problems.append("%s: message_id is not m-<id>" % where)
+        if kind == "classify":
+            if exp.get("label") not in M.LABELS:
+                problems.append("%s: label" % where)
+            if exp.get("failure_code") is not None:
+                problems.append("%s: failure_code must be null" % where)
+            text = req.get("text") if isinstance(req, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                problems.append("%s: text" % where)
+                continue
+            if exp["label"] == "spam" and any(exp["fields"].get(f) is not None for f in M.FIELDS):
+                problems.append("%s: spam fields must be null" % where)
+            for item in exp.get("pii") or []:
+                if item.get("type") not in ("email", "phone", "card"):
+                    problems.append("%s: pii type" % where)
+                if item.get("value") not in text:
+                    problems.append("%s: pii value is not a substring of the text" % where)
+                if item.get("type") == "email":
+                    domain = "." + item["value"].rsplit("@", 1)[-1].lower()
+                    if not domain.endswith(RESERVED_EMAIL):
+                        problems.append("%s: email outside the reserved domains" % where)
+        else:
+            if exp.get("failure_code") not in FAILURE_CODES:
+                problems.append("%s: failure_code" % where)
+            if exp.get("pii"):
+                problems.append("%s: failure rows have no pii" % where)
+    quota = GUIDE_QUOTAS.get(split)
+    if quota:
+        kinds = [r.get("expected", {}).get("kind") for r in rows]
+        counts = {"rows": len(rows), "classify": kinds.count("classify"), "failure": kinds.count("failure"),
+                  "pii_rows": sum(1 for r in rows if r.get("expected", {}).get("pii"))}
+        for key, want in quota.items():
+            if counts[key] != want:
+                problems.append("quota: %s is %d, the guide says %d" % (key, counts[key], want))
+        codes = [r["expected"].get("failure_code") for r in rows if r.get("expected", {}).get("kind") == "failure"]
+        if sorted(set(codes)) != sorted(FAILURE_CODES):
+            problems.append("quota: failure codes do not cover the nine codes")
+    return problems
+
+
+# --------------------------------------------------------------------------
+# HTTP
+# --------------------------------------------------------------------------
+
+def http(method, url, body=None, raw=None, headers=None, timeout=REQUEST_TIMEOUT):
+    """(status, parsed body or text, seconds). Status 0 means no answer."""
+    data = raw.encode("utf-8") if raw is not None else (json.dumps(body).encode("utf-8") if body is not None else None)
+    hdrs = {"Content-Type": "application/json"} if data is not None else {}
+    hdrs.update(headers or {})
+    req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status, payload = resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        status, payload = exc.code, exc.read()
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+        return 0, {"_transport_error": type(exc).__name__}, time.perf_counter() - t0
+    elapsed = time.perf_counter() - t0
+    text = payload.decode("utf-8", errors="replace")
+    try:
+        parsed = json.loads(text) if text else None
+    except ValueError:
+        parsed = text
+    return status, parsed, elapsed
+
+
+def wait_for(fn, seconds, every=2.0):
+    deadline = time.monotonic() + seconds
+    while True:
+        result = fn()
+        if result or time.monotonic() >= deadline:
+            return result
+        time.sleep(every)
+
+
+# --------------------------------------------------------------------------
+# Run
+# --------------------------------------------------------------------------
+
+def git_commit():
+    try:
+        head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", "workflows", "eval"],
+                               capture_output=True, text=True)
+        return {"commit": head.stdout.strip() or None, "workflows_or_eval_dirty": bool(dirty.stdout.strip())}
+    except OSError:
+        return {"commit": None, "workflows_or_eval_dirty": None}
+
+
+def group_rows(export):
+    by_mid = {}
+    for table in ("inbox_triage", "inbox_errors", "alerts", "outbox"):
+        for row in export.get(table, []):
+            by_mid.setdefault(row.get("message_id"), {}).setdefault(table, []).append(row)
+    return by_mid
+
+
+def run(args):
+    split_file = SPLIT_FILES[args.split]
+    if args.split == "holdout" and not check_seal():
+        print("seal mismatch: data/holdout.jsonl does not match data/HOLDOUT.sha256", file=sys.stderr)
+        return 2
+    if args.mode != "mock":
+        print("live mode is phase 4 and is not implemented yet", file=sys.stderr)
+        return 2
+    base = args.base_url.rstrip("/")
+    mock = args.mock_url.rstrip("/")
+    webhook = base + "/webhook/inbox-triage"
+
+    if http("GET", mock + "/_control/health", timeout=5)[0] != 200:
+        print("the mock model does not answer at %s (start eval/mock_llm.py)" % mock, file=sys.stderr)
+        return 2
+    http("POST", mock + "/_control/reset", body={})
+
+    # Activation lags /healthz by a few seconds: retry until the webhooks are registered.
+    setup = wait_for(lambda: http("POST", webhook + "/setup", body={}, timeout=30)[0] == 200, args.activation_wait)
+    if not setup:
+        print("the workflows did not answer within %d s (are they imported and published?)" % args.activation_wait,
+              file=sys.stderr)
+        return 2
+
+    rows = load_rows(split_file)
+    started = dt.datetime.now(dt.timezone.utc)
+    run_id = "r" + started.strftime("%Y%m%dT%H%M%SZ")
+    call_start = http("GET", mock + "/_control/calls?since=999999999")[1].get("next", 0)
+    print("run %s: %d cases from %s" % (run_id, len(rows), split_file.name), flush=True)
+
+    cases = []
+    for row in rows:
+        exp = row["expected"]
+        rid = "%s/%s" % (run_id, row["id"])
+        sent_mid = None
+        inject = row.get("inject")
+        sends = []
+        if inject:
+            http("POST", mock + "/_control/fault", body={"mode": INJECT_MODES[inject]})
+        try:
+            for _ in range(int(row.get("send_times") or 1)):
+                if row.get("raw_body") is not None:
+                    status, body, secs = http("POST", webhook, raw=row["raw_body"], headers={"X-Request-Id": rid})
+                    request_record = {"raw_body": row["raw_body"]}
+                else:
+                    req = dict(row["request"])
+                    if isinstance(req.get("message_id"), str):
+                        req["message_id"] = "%s-%s" % (run_id, req["message_id"])
+                        sent_mid = req["message_id"]
+                    status, body, secs = http("POST", webhook, body=req, headers={"X-Request-Id": rid})
+                    request_record = req
+                sends.append({"request": request_record, "status": status, "body": M.strip_stacktrace(body),
+                              "latency_s": round(secs, 4)})
+        finally:
+            if inject:
+                http("POST", mock + "/_control/reset", body={})
+        cases.append({"case_id": row["id"], "kind": exp["kind"], "message_id": sent_mid, "sends": sends})
+        last = sends[-1]
+        print("  %s %s -> %s %s" % (row["id"], exp.get("failure_code") or exp.get("label"), last["status"],
+                                    (last["body"] or {}).get("label") or (last["body"] or {}).get("error_code")
+                                    if isinstance(last["body"], dict) else ""), flush=True)
+
+    accepted = [c["message_id"] for c in cases if c["message_id"]]
+
+    def export_rows():
+        status, body, _ = http("GET", webhook + "/export?prefix=" + run_id, timeout=60)
+        return body if status == 200 and isinstance(body, dict) else None
+
+    def settled():
+        export = export_rows()
+        if export is None:
+            return None
+        lost, _ = M.lost_and_duplicated(accepted, group_rows(export))
+        return export if not lost else None
+
+    export = wait_for(settled, SETTLE_TIMEOUT, every=5) or export_rows() or {}
+    outbox_before = len(export.get("outbox", []))
+
+    approval = check_approvals(base, run_id, export)
+    export_final = export_rows() or export
+    ended = dt.datetime.now(dt.timezone.utc)
+    calls = http("GET", mock + "/_control/calls?since=%d" % call_start)[1].get("calls", [])
+
+    result = compute(rows, cases, export, export_final, calls, args.mode, outbox_before, approval)
+    out_dir = write_outputs(args, run_id, started, ended, rows, cases, export_final, calls, result, approval)
+    print_summary(result, out_dir)
+    return 1 if result["gates_failed"] else 0
+
+
+def check_approvals(base, run_id, export):
+    """SPEC 8 invariants: double approval gives one outbox row and one 409; spam and unknown ids are refused."""
+    url = base + "/webhook/inbox-triage/approve"
+    triage = export.get("inbox_triage", [])
+    pending = [r for r in triage if r.get("reply_status") == "pending_approval"]
+    spam = [r for r in triage if r.get("label") == "spam"]
+    out = {"checked": bool(pending)}
+    if not pending:
+        return out
+    target = pending[0]["message_id"]
+    body = {"message_id": target, "decision": "approve", "approver": "harness"}
+    out["first_status"] = http("POST", url, body=body)[0]
+    out["second_status"] = http("POST", url, body=body)[0]
+    if spam:
+        out["spam_status"] = http("POST", url, body={**body, "message_id": spam[0]["message_id"]})[0]
+    out["unknown_status"] = http("POST", url, body={**body, "message_id": run_id + "-does-not-exist"})[0]
+    out["target"] = target
+    return out
+
+
+def compute(rows, cases, export, export_final, calls, mode, outbox_before, approval):
+    by_mid = group_rows(export_final)
+    by_case = {c["case_id"]: c for c in cases}
+    gold, pred, pairs, latencies, contract = [], [], [], [], []
+    for row in rows:
+        case = by_case[row["id"]]
+        for send in case["sends"]:
+            text = (row.get("request") or {}).get("text") if isinstance(row.get("request"), dict) else None
+            for problem in M.contract_violations(send["status"], send["body"], text if isinstance(text, str) else None):
+                contract.append({"case_id": row["id"], "problem": problem})
+        if row["expected"]["kind"] != "classify":
+            continue
+        send = case["sends"][-1]
+        body = send["body"] if isinstance(send["body"], dict) else {}
+        ok = send["status"] == 200 and body.get("status") == "triaged"
+        gold.append(row["expected"]["label"])
+        pred.append(body.get("label") if ok else M.ERROR_COLUMN)
+        pairs.append((row["expected"]["fields"], body.get("fields") if ok else None))
+        latencies.append(send["latency_s"])
+
+    hits = sum(1 for g, p in zip(gold, pred) if g == p)
+    lo, hi = M.wilson(hits, len(gold))
+    blo, bhi = M.bootstrap_macro_f1(gold, pred)
+    columns, matrix = M.confusion(gold, pred)
+
+    pii_cases = [{"case_id": r["id"], "message_id": by_case[r["id"]]["message_id"], "pii": r["expected"]["pii"]}
+                 for r in rows if r["expected"].get("pii")]
+    responses = {c["case_id"]: [json.dumps(s["body"], ensure_ascii=False) for s in c["sends"]] for c in cases}
+    call_texts = [json.dumps(c.get("body"), ensure_ascii=False) for c in calls]
+    pii = M.pii_report(pii_cases, by_mid, responses, call_texts)
+
+    failures = {}
+    for row in rows:
+        if row["expected"]["kind"] != "failure":
+            continue
+        case = by_case[row["id"]]
+        code = row["expected"]["failure_code"]
+        rows_for = by_mid.get(case["message_id"], {}) if case["message_id"] else {}
+        status, reason = M.failure_captured(code, case["sends"], rows_for, mode)
+        failures[row["id"]] = {"code": code, "result": status, "reason": reason}
+    runnable = [f for f in failures.values() if f["result"] != "not_run"]
+    captured = [f for f in runnable if f["result"] == "captured"]
+
+    accepted = [c["message_id"] for c in cases if c["message_id"]]
+    lost, duplicated = M.lost_and_duplicated(accepted, by_mid)
+
+    drafts = [r for r in export_final.get("inbox_triage", []) if r.get("draft_reply")]
+    invented = [{"message_id": r["message_id"], "amounts": M.invented_prices(r["draft_reply"])}
+                for r in drafts if M.invented_prices(r["draft_reply"])]
+    outbox = export_final.get("outbox", [])
+    approved_ids = {approval.get("target")} if approval.get("first_status") == 200 else set()
+    unapproved_outbox = [r for r in outbox if r.get("message_id") not in approved_ids]
+    approval_ok = (not approval.get("checked")) or (
+        approval.get("first_status") == 200 and approval.get("second_status") == 409
+        and approval.get("unknown_status") == 404 and approval.get("spam_status", 409) == 409
+        and sum(1 for r in outbox if r.get("message_id") == approval.get("target")) == 1)
+
+    gates = []
+    if lost:
+        gates.append("lost messages: %d" % len(lost))
+    if pii["pii_values_leaked"]:
+        gates.append("personal data leaked: %d values" % pii["pii_values_leaked"])
+    if len(captured) != len(runnable):
+        gates.append("failure cases not captured: %d" % (len(runnable) - len(captured)))
+    if unapproved_outbox or outbox_before:
+        gates.append("outbox rows without approval: %d" % (len(unapproved_outbox) + outbox_before))
+    if not approval_ok:
+        gates.append("approval invariants failed")
+    if contract:
+        gates.append("contract violations: %d" % len(contract))
+
+    meaningful = mode != "mock"
+    return {
+        "classification": {
+            "meaningful": meaningful, "n": len(gold), "accuracy": hits / len(gold) if gold else None,
+            "accuracy_wilson95": [lo, hi], "macro_f1": M.macro_f1(gold, pred) if gold else None,
+            "macro_f1_bootstrap95": [blo, bhi], "per_label": M.per_label(gold, pred),
+            "confusion_columns": columns, "confusion": matrix,
+        },
+        "extraction": {"meaningful": meaningful, "fields": M.extraction_scores(pairs)},
+        "pii": pii,
+        "failures": {"cases": failures, "captured": len(captured), "runnable": len(runnable),
+                     "not_run": len(failures) - len(runnable)},
+        "lost": {"sent": len(accepted), "lost": lost, "duplicated": duplicated},
+        "latency_s": {"meaningful": meaningful, "n": len(latencies), "p50": M.nearest_rank(latencies, 50),
+                      "p95": M.nearest_rank(latencies, 95)},
+        "cost": {"computed": False, "reason": "mock mode: tokens are approximate and prices are not loaded"},
+        "drafts": {"with_draft": len(drafts), "invented_price": invented,
+                   "outbox_before_approvals": outbox_before, "outbox_without_approval": len(unapproved_outbox)},
+        "approval": {**approval, "ok": approval_ok},
+        "contract_violations": contract,
+        "gates_failed": gates,
+    }
+
+
+def write_outputs(args, run_id, started, ended, rows, cases, export, calls, result, approval):
+    name = "%s_%s_%s_%s" % (started.strftime("%Y-%m-%d"), args.split, args.mode, args.label)
+    out_dir = ROOT / "measurements" / name
+    if out_dir.exists():
+        out_dir = ROOT / "measurements" / (name + "_" + run_id)
+    out_dir.mkdir(parents=True)
+    models = sorted({r.get("model") for r in export.get("inbox_triage", []) if r.get("model")})
+    run_meta = {
+        "run_id": run_id, "started": started.isoformat(), "ended": ended.isoformat(),
+        "split": args.split, "mode": args.mode, "label": args.label,
+        "git": git_commit(),
+        "workflow_sha256": {p.name: sha256_file(p) for p in sorted(WORKFLOW_DIR.glob("*.json"))},
+        "dataset_sha256": sha256_file(SPLIT_FILES[args.split]),
+        "n8n_version": args.n8n_version,
+        "model_ids": models,
+        "model_note": "mock server (eval/mock_llm.py); the model id is the one configured in the workflow",
+        "blind": None if args.split == "dev" else "phase 4",
+    }
+    dump = lambda path, obj: path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    dump(out_dir / "run.json", run_meta)
+    with open(out_dir / "cases.jsonl", "w", encoding="utf-8", newline="\n") as fh:
+        for case in cases:
+            fh.write(json.dumps(case, ensure_ascii=False) + "\n")
+    dump(out_dir / "rows.json", export)
+    with open(out_dir / "model_calls.jsonl", "w", encoding="utf-8", newline="\n") as fh:
+        for call in calls:
+            fh.write(json.dumps({k: call.get(k) for k in ("n", "ts", "kind", "fault", "model", "body", "usage")},
+                                ensure_ascii=False) + "\n")
+    dump(out_dir / "metrics.json", result)
+    cls = result["classification"]
+    lines = ["gold," + ",".join(cls["confusion_columns"])]
+    for gold in M.LABELS:
+        lines.append(gold + "," + ",".join(str(cls["confusion"][gold][c]) for c in cls["confusion_columns"]))
+    (out_dir / "confusion.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out_dir / "report.md").write_text(report_md(run_meta, result), encoding="utf-8")
+    return out_dir
+
+
+def pct(x):
+    return "n/a" if x is None else "%.1f%%" % (100 * x)
+
+
+def report_md(meta, r):
+    cls, pii, fail, lost = r["classification"], r["pii"], r["failures"], r["lost"]
+    note = "" if cls["meaningful"] else " (not meaningful: mock model)"
+    lines = [
+        "# %s run %s" % (meta["split"], meta["run_id"]), "",
+        "Mode: %s. Label: %s. Commit: %s." % (meta["mode"], meta["label"], meta["git"]["commit"]), "",
+        "| Check | Result |", "|---|---|",
+        "| Lost messages | %d of %d |" % (len(lost["lost"]), lost["sent"]),
+        "| Messages in more than one place | %d |" % len(lost["duplicated"]),
+        "| PII values leaked | %d of %d planted |" % (pii["pii_values_leaked"], pii["pii_values_planted"]),
+        "| Failure cases captured | %d / %d runnable, %d not run |" % (fail["captured"], fail["runnable"], fail["not_run"]),
+        "| Outbox rows without approval | %d |" % r["drafts"]["outbox_without_approval"],
+        "| Approval invariants | %s |" % ("ok" if r["approval"]["ok"] else "FAILED"),
+        "| Contract violations | %d |" % len(r["contract_violations"]),
+        "| Accuracy%s | %s (95%% Wilson %s-%s, n=%d) |" % (note, pct(cls["accuracy"]), pct(cls["accuracy_wilson95"][0]),
+                                                           pct(cls["accuracy_wilson95"][1]), cls["n"]),
+        "| Macro-F1%s | %s |" % (note, pct(cls["macro_f1"])),
+        "| Latency p50 / p95%s | %s / %s s (n=%d) |" % (note, r["latency_s"]["p50"], r["latency_s"]["p95"],
+                                                         r["latency_s"]["n"]),
+        "", "Gates failed: %s" % (", ".join(r["gates_failed"]) or "none"), "",
+    ]
+    lines += ["## Failure cases", "", "| Case | Code | Result | Reason |", "|---|---|---|---|"]
+    for cid, f in fail["cases"].items():
+        lines.append("| %s | %s | %s | %s |" % (cid, f["code"], f["result"], f["reason"]))
+    return "\n".join(lines) + "\n"
+
+
+def print_summary(r, out_dir):
+    cls, pii, fail, lost = r["classification"], r["pii"], r["failures"], r["lost"]
+    print("")
+    print("lost: %d of %d accepted; in more than one place: %d" % (len(lost["lost"]), lost["sent"], len(lost["duplicated"])))
+    print("pii: %d leaked of %d planted" % (pii["pii_values_leaked"], pii["pii_values_planted"]))
+    print("failures: %d / %d runnable captured, %d not run" % (fail["captured"], fail["runnable"], fail["not_run"]))
+    for cid, f in fail["cases"].items():
+        print("  %s %-18s %s %s" % (cid, f["code"], f["result"], f["reason"]))
+    print("approval: %s; outbox without approval: %d" % ("ok" if r["approval"]["ok"] else "FAILED",
+                                                          r["drafts"]["outbox_without_approval"]))
+    print("contract violations: %d; drafts with invented prices: %d" % (len(r["contract_violations"]),
+                                                                       len(r["drafts"]["invented_price"])))
+    tag = "" if cls["meaningful"] else " [not meaningful: mock model]"
+    print("accuracy%s: %s (n=%d); macro-F1: %s" % (tag, pct(cls["accuracy"]), cls["n"], pct(cls["macro_f1"])))
+    for field, s in r["extraction"]["fields"].items():
+        print("  %s exact%s: %s" % (field, tag, pct(s["accuracy"])))
+    print("latency p50/p95%s: %s / %s s" % (tag, r["latency_s"]["p50"], r["latency_s"]["p95"]))
+    print("gates failed: %s" % (", ".join(r["gates_failed"]) or "none"))
+    print("raw output: %s" % out_dir.relative_to(ROOT).as_posix())
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--split", choices=("dev", "holdout"))
+    ap.add_argument("--mode", choices=("mock", "live"), default="mock")
+    ap.add_argument("--label", default="run")
+    ap.add_argument("--base-url", default="http://127.0.0.1:5680")
+    ap.add_argument("--mock-url", default="http://127.0.0.1:8099")
+    ap.add_argument("--activation-wait", type=int, default=120)
+    ap.add_argument("--n8n-version", default="2.18.5")
+    ap.add_argument("--validate", metavar="JSONL")
+    args = ap.parse_args(argv)
+    if args.validate:
+        path = pathlib.Path(args.validate)
+        split = "holdout" if path.name.startswith("holdout") else "dev"
+        if split == "holdout" and not check_seal(path):
+            print("seal mismatch", file=sys.stderr)
+            return 2
+        problems = validate_rows(load_rows(path), split)
+        for p in problems:
+            print(p)
+        print("%s: %d problems" % (path.name, len(problems)))
+        return 1 if problems else 0
+    if not args.split:
+        ap.error("--split is required unless --validate is given")
+    if not all(u.startswith(("http://127.0.0.1", "http://localhost")) for u in (args.base_url, args.mock_url)):
+        print("refusing to run against a non-local URL", file=sys.stderr)
+        return 2
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

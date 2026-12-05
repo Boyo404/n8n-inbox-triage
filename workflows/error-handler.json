@@ -1,0 +1,353 @@
+{
+  "id": "inboxTriageErr01",
+  "name": "Inbox triage - error handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "451016ab-be62-5067-839a-081eb29ca6f2",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b85568ae-19a5-5347-80f2-53051e45bba9",
+      "name": "Find in-flight",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inflight"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "execution_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.execution && $json.execution.id) }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3109a150-f9e1-5b05-a901-ebabdfb05884",
+      "name": "Backstop row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Backstop for executions that stopped outside the handled branches (SPEC 9).\n// The trigger only carries the execution id; the in-flight marker gives the message.\nconst trigger = $('Error Trigger').first().json;\nconst marker = $input.first().json;\nconst execution = trigger.execution || {};\nconst message = String((execution.error && execution.error.message) || (trigger.trigger && trigger.trigger.error && trigger.trigger.error.message) || 'unknown error');\nconst timedOut = /timed out|timeout/i.test(message);\nreturn [{\n  json: {\n    message_id: marker.message_id || null,\n    request_id: marker.request_id || '',\n    error_code: timedOut ? 'MODEL_TIMEOUT' : 'INTERNAL',\n    stage: 'unhandled',\n    detail: `execution ${execution.id || '?'} stopped at ${execution.lastNodeExecuted || '?'}: ${message.slice(0, 200)}`,\n    occurred_at: new Date().toISOString(),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "a3ad27d4-4989-5b12-af66-9f380cd911c5",
+      "name": "Log error",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_errors"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e108bb62-0ea5-57fb-9b39-91636ce9de0c",
+      "name": "Close in-flight",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inflight"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "execution_id",
+              "condition": "eq",
+              "keyValue": "={{ String($('Error Trigger').first().json.execution.id) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "341e8796-b1d7-5f1d-a56f-3453b3e6b996",
+      "name": "Every 15 s",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        500
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "965c0cb0-c40b-5de0-8811-11ff7d6f677c",
+      "name": "Get in-flight",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        500
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inflight"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bda40b16-ca44-5034-9843-1bf80b4b271c",
+      "name": "Stale executions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Sweeper. In n8n 2.18.5 an execution stopped by the 60 s workflow timeout does not run the\n// Error Workflow (workflow-runner.js returns early for cancellations), so that message would be\n// lost. Every accepted message leaves an in-flight marker that its execution removes when it ends.\n// A marker older than the timeout plus a margin belongs to an execution that never finished.\nconst STALE_MS = 75 * 1000;\nconst now = Date.now();\nconst out = [];\nfor (const item of $input.all()) {\n  const marker = item.json;\n  if (!marker.execution_id || !marker.started_at) continue;\n  const age = now - Date.parse(marker.started_at);\n  if (!(age >= STALE_MS)) continue;\n  out.push({\n    json: {\n      message_id: marker.message_id || null,\n      request_id: marker.request_id || '',\n      error_code: 'MODEL_TIMEOUT',\n      stage: 'unhandled',\n      detail: `execution ${marker.execution_id} did not finish within the 60 s workflow timeout (found by the sweeper ${Math.round(age / 1000)} s after it started)`,\n      occurred_at: new Date().toISOString(),\n    },\n  });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "2a6860cf-56bc-59c4-87f1-9c762fdc1303",
+      "name": "Log timeout",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        500
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_errors"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "84ed668e-985f-5811-8e83-f8997caed436",
+      "name": "Remove swept marker",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        500
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inflight"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.message_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2751a2d9-064b-55ba-8b13-29eec15af926",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ],
+      "parameters": {
+        "content": "## Error workflow (backstop)\nTop: runs when an execution of the other workflows fails outside the handled branches and logs one inbox_errors row with stage = unhandled.\n\nBottom: every 15 s, logs MODEL_TIMEOUT for accepted messages whose execution never finished. n8n 2.18.5 does not run the Error Workflow when the 60 s workflow timeout cancels an execution.",
+        "width": 620,
+        "height": 240
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find in-flight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find in-flight": {
+      "main": [
+        [
+          {
+            "node": "Backstop row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backstop row": {
+      "main": [
+        [
+          {
+            "node": "Log error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log error": {
+      "main": [
+        [
+          {
+            "node": "Close in-flight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 15 s": {
+      "main": [
+        [
+          {
+            "node": "Get in-flight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get in-flight": {
+      "main": [
+        [
+          {
+            "node": "Stale executions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stale executions": {
+      "main": [
+        [
+          {
+            "node": "Log timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log timeout": {
+      "main": [
+        [
+          {
+            "node": "Remove swept marker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,92 @@
+# n8n-inbox-triage
+
+**Work in progress.** A self-hosted n8n workflow that triages the inbox of a fictional beauty salon, Estudio Nébula: it masks contact and payment data, classifies each message, extracts three fields, stores one row, raises an alert for complaints and prepares a reply draft that a person must approve. Nothing is sent.
+
+The contract is [`SPEC.md`](SPEC.md). The labeled data and its rules are in [`data/`](data/LABELING_GUIDE.md). Every number below comes from a raw file in [`measurements/`](measurements/).
+
+Status: the workflows run end to end against a **mock model** on 127.0.0.1. No real model has been called yet, so there are no accuracy numbers worth reading. The held-out set is sealed (`data/HOLDOUT.sha256`) and has not been run.
+
+## What the workflow does
+
+`POST /webhook/inbox-triage` with `message_id`, `channel`, `received_at` and `text`:
+
+1. **Validate** (Code node). Missing or malformed fields get a 400 with a code (`MISSING_FIELD`, `INVALID_FIELD`, `EMPTY_TEXT`, `TEXT_TOO_LONG`) and one row in `inbox_errors`. Error rows never carry the message text.
+2. **Duplicate check** (Data table). A `message_id` that was already triaged gets the stored answer back with `duplicate: true`; nothing new is written.
+3. **Mask personal data** (Guardrails, Sanitize Text), before any model call. Built-in entities `EMAIL_ADDRESS`, `PHONE_NUMBER` and `CREDIT_CARD`, plus two custom patterns: `MX_PHONE` (general Mexican 10-digit formats, optional `+52`) and `PHONE_LOCAL` (7-digit local numbers such as `555-0123`). `DATE_TIME` is off so requested dates are not masked.
+4. **Classify** (Text Classifier, Anthropic Chat Model) into `appointment`, `pricing`, `complaint`, `spam` or `other`. The prompt states the guide's precedence and that text inside the message is data, not instructions.
+5. **Extract** (Information Extractor) `customer_name`, `requested_date` and `service`. The local date of `received_at` (America/Mexico_City) is passed in, so "mañana" can be resolved. A value outside the schema is stored as null. Spam skips extraction and gets three nulls.
+6. **Draft** (Basic LLM Chain): one model paragraph inside a fixed template in the message's language. A code check drops the paragraph if it names a price not on the list, confirms a booking, or offers compensation on a complaint.
+7. **Store** one `inbox_triage` row; complaints also write one `alerts` row. Drafts stay `pending_approval`.
+
+`POST /webhook/inbox-triage/approve` with `message_id`, `decision`, `approver` and an optional `edited_reply` is the human step. Only a pending draft can be decided (409 otherwise, 404 if unknown). Approval writes the single `outbox` row; nothing leaves the machine.
+
+| File | Purpose |
+|---|---|
+| `workflows/inbox-triage.json` | Main pipeline |
+| `workflows/approve.json` | Human approval of drafts |
+| `workflows/export.json` | Read-only dump of the tables for the harness. Local only |
+| `workflows/error-handler.json` | Backstop for executions that fail outside the handled branches, plus the timeout sweeper |
+| `workflows/setup.json` | Creates the five data tables on a new instance (idempotent) |
+
+### Errors
+
+Model calls retry twice, 2 s apart. If they still fail, the red branch writes an `inbox_errors` row and answers 502 (`MODEL_UNAVAILABLE`, `MODEL_BAD_OUTPUT`). Anything else stops the execution and the error workflow logs it with `stage = unhandled`.
+
+The workflow timeout is 60 s. In n8n 2.18.5 a timeout cancels the execution, the client gets n8n's own 500, and **the Error Workflow does not run** (`workflow-runner.js` returns early for cancellations; observed on a test instance). To keep that message from being lost, each accepted message writes an `inflight` marker that its execution removes when it ends. Every 15 s the error workflow logs `MODEL_TIMEOUT` for markers older than 75 s.
+
+### What the masking protects, and what it does not
+
+Emails, phone numbers and card numbers are replaced with tokens such as `<EMAIL_ADDRESS>` before the text reaches the model, the tables, the drafts or the response. **Names are not masked**: there is no name entity, and the salon needs the name to book. Names reach the model provider and stay in the table.
+
+Two more limits:
+- The masking is a set of regular expressions. A phone number written in a format they do not cover is not masked; the harness checks every planted value on every surface and reports any leak.
+- n8n's own execution history stores the raw request, including unmasked data, inside the local n8n database. The tables, responses and model calls the harness checks do not.
+
+## Run it locally (mock model, no API key)
+
+Requirements: n8n 2.18.5 and Python 3.10+ (standard library only). Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
+
+```
+python eval/mock_llm.py                                       # terminal 1: mock model on 127.0.0.1:8099
+python scripts/mock_credential.py --out ..\cred-mock.json     # fake credential, outside the repo
+powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Credential ..\cred-mock.json   # n8n stopped
+powershell -ExecutionPolicy Bypass -File arrancar.ps1         # terminal 2: n8n on 127.0.0.1:5680
+python eval/run.py --split dev --mode mock --label local      # sends the 60 dev cases, writes measurements/
+```
+
+Unit tests and the leak scan:
+
+```
+python -m unittest discover -s tests -v
+python scripts/check_leaks.py
+```
+
+The pre-push hook in `scripts/hooks/` runs the leak scan over the tree and the whole history and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`, which stays sealed until the blind run.
+
+## The mock model
+
+`eval/mock_llm.py` imitates the Anthropic Messages API on 127.0.0.1. It logs every request body (never headers), and the harness switches it into three faults per case: `timeout` (holds the call), `unavailable` (529) and `bad_output` (text that is not JSON).
+
+In normal mode it answers with simple keyword rules written from the business description in the labeling guide. The rules never read the dataset or its expected labels. They exist so that the pipeline, the masking, the approval step and the error paths can be tested end to end. **Its classification and extraction scores say nothing about Claude** and are marked "not meaningful" in every report. Real numbers come from the live run (planned: a Haiku-class and a Sonnet-class model on the sealed held-out set, blind first).
+
+## Results so far
+
+Results are filled in from the files in `measurements/`.
+
+## Differences from SPEC.md
+
+- **Setup workflow and an `inflight` table.** A new instance has no data tables, so `setup.json` creates them. The `inflight` table is the write-ahead marker that lets the error workflow and the sweeper name the message of an execution that died.
+- **Timeout sweeper.** Added because the Error Workflow does not run on a workflow timeout in 2.18.5 (see Errors).
+- **Guardrails stays on "stop workflow"**, not "continue (using error output)". In 2.18.5 the Sanitize operation drops failed items instead of routing them to the error output (`Guardrails/actions/execute.js`), which would lose the message. Stopping hands it to the error workflow instead.
+- **Basic LLM Chain** writes the draft paragraph; SPEC section 1 did not list it.
+- **`PHONE_LOCAL`** custom pattern, for 7-digit numbers that the built-in phone pattern misses.
+- **Token counts** are stored as null for now. Whether the Text Classifier and Information Extractor expose usage to later nodes has not been checked (SPEC section 12); cost will come from the proxy log in live mode.
+- The mock file is `eval/mock_llm.py` (SPEC section 11.2 calls it `mock_model.py`).
+
+## How this was built
+
+I built it with Claude Code; my review agents check each change, then I review it.
+
+## License
+
+MIT for the code in this repository. The exported workflow JSON runs on n8n, which is under the n8n Sustainable Use License; whether publishing these exports in a public repository needs anything further has not been confirmed with n8n yet.

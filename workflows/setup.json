@@ -1,0 +1,392 @@
+{
+  "id": "inboxTriageSetup",
+  "name": "Inbox triage - setup tables",
+  "active": false,
+  "nodes": [
+    {
+      "id": "9272a9a1-6396-58a4-91af-3628398c89b2",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-triage/setup",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "e351bbe8-c4ec-5c12-ab15-c9370a8a6f62"
+    },
+    {
+      "id": "73c5ec33-5269-5dff-8591-0cde2f024d55",
+      "name": "Create inbox_triage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "inbox_triage",
+        "columns": {
+          "column": [
+            {
+              "name": "message_id",
+              "type": "string"
+            },
+            {
+              "name": "request_id",
+              "type": "string"
+            },
+            {
+              "name": "channel",
+              "type": "string"
+            },
+            {
+              "name": "received_at",
+              "type": "string"
+            },
+            {
+              "name": "label",
+              "type": "string"
+            },
+            {
+              "name": "customer_name",
+              "type": "string"
+            },
+            {
+              "name": "requested_date",
+              "type": "string"
+            },
+            {
+              "name": "service",
+              "type": "string"
+            },
+            {
+              "name": "text_sanitized",
+              "type": "string"
+            },
+            {
+              "name": "pii_types_found",
+              "type": "string"
+            },
+            {
+              "name": "alert",
+              "type": "boolean"
+            },
+            {
+              "name": "draft_reply",
+              "type": "string"
+            },
+            {
+              "name": "reply_status",
+              "type": "string"
+            },
+            {
+              "name": "model",
+              "type": "string"
+            },
+            {
+              "name": "input_tokens",
+              "type": "number"
+            },
+            {
+              "name": "output_tokens",
+              "type": "number"
+            },
+            {
+              "name": "workflow_version",
+              "type": "string"
+            },
+            {
+              "name": "triaged_at",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "9365096f-8b28-50eb-ae02-44bd191eb324",
+      "name": "Create inbox_errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "inbox_errors",
+        "columns": {
+          "column": [
+            {
+              "name": "message_id",
+              "type": "string"
+            },
+            {
+              "name": "request_id",
+              "type": "string"
+            },
+            {
+              "name": "error_code",
+              "type": "string"
+            },
+            {
+              "name": "stage",
+              "type": "string"
+            },
+            {
+              "name": "detail",
+              "type": "string"
+            },
+            {
+              "name": "occurred_at",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "0d95e3a5-8fdf-5127-925a-eb640b8f3618",
+      "name": "Create alerts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "alerts",
+        "columns": {
+          "column": [
+            {
+              "name": "message_id",
+              "type": "string"
+            },
+            {
+              "name": "label",
+              "type": "string"
+            },
+            {
+              "name": "created_at",
+              "type": "string"
+            },
+            {
+              "name": "acknowledged",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "37f183fd-4fea-52b6-8ad6-f3b7b53f33aa",
+      "name": "Create outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "outbox",
+        "columns": {
+          "column": [
+            {
+              "name": "message_id",
+              "type": "string"
+            },
+            {
+              "name": "reply_text",
+              "type": "string"
+            },
+            {
+              "name": "approved_by",
+              "type": "string"
+            },
+            {
+              "name": "approved_at",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "2478cf91-fe0c-569d-a4df-9c8483258a59",
+      "name": "Create inflight",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "inflight",
+        "columns": {
+          "column": [
+            {
+              "name": "execution_id",
+              "type": "string"
+            },
+            {
+              "name": "message_id",
+              "type": "string"
+            },
+            {
+              "name": "request_id",
+              "type": "string"
+            },
+            {
+              "name": "started_at",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8df11170-6214-5b10-8e5f-29062adb6649",
+      "name": "Respond setup",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'ok', tables: [\"inbox_triage\", \"inbox_errors\", \"alerts\", \"outbox\", \"inflight\"] }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "8635f76f-39f8-55e7-82ab-28206b0a6beb",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -120
+      ],
+      "parameters": {
+        "content": "## Setup\nPOST /webhook/inbox-triage/setup once on a new instance. Creates the five data tables if they do not exist; running it again changes nothing.",
+        "width": 520,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Create inbox_triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create inbox_triage": {
+      "main": [
+        [
+          {
+            "node": "Create inbox_errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create inbox_errors": {
+      "main": [
+        [
+          {
+            "node": "Create alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create alerts": {
+      "main": [
+        [
+          {
+            "node": "Create outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create outbox": {
+      "main": [
+        [
+          {
+            "node": "Create inflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create inflight": {
+      "main": [
+        [
+          {
+            "node": "Respond setup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

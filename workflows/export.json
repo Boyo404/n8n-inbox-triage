@@ -1,0 +1,369 @@
+{
+  "id": "inboxTriageExpt1",
+  "name": "Inbox triage - export (local only)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "284ab10c-02f3-517b-b34a-023176cb9f8f",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "inbox-triage/export",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "35419e1d-1220-5582-84d0-23fc7620f567"
+    },
+    {
+      "id": "20f41e53-a787-5c29-9658-6e0ec60c6516",
+      "name": "Prefix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// The export needs a prefix of at least 8 characters: the harness's run id.\nconst prefix = String(($input.first().json.query || {}).prefix || '');\nreturn [{ json: { ok: /^[A-Za-z0-9._:-]{8,64}$/.test(prefix), prefix } }];\n"
+      }
+    },
+    {
+      "id": "0c9f5110-b4da-5e58-9a4b-44f7d5d08b2b",
+      "name": "Has prefix?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "490f755c-4207-56f1-9055-4cd338122b20",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ec01c2f2-b723-59a6-95b0-14eaf2639f1c",
+      "name": "Get triage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_triage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "like",
+              "keyValue": "={{ $('Prefix').first().json.prefix }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "bee24d35-936b-574c-b6c8-775545a1e177",
+      "name": "Get errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_errors"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "like",
+              "keyValue": "={{ $('Prefix').first().json.prefix }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "06af62a1-bd35-55fc-9624-4534bca305b7",
+      "name": "Get alerts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "alerts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "like",
+              "keyValue": "={{ $('Prefix').first().json.prefix }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5ef27e29-9769-57e5-a4f2-ddef9ff4d918",
+      "name": "Get outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "outbox"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "like",
+              "keyValue": "={{ $('Prefix').first().json.prefix }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4afd1833-d624-5250-9593-d09a1a732c6d",
+      "name": "Combine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const prefix = $('Prefix').first().json.prefix;\nconst pick = (node) => $(node).all().map((i) => i.json)\n  .filter((r) => typeof r.message_id === 'string' && r.message_id.startsWith(prefix));\nreturn [{\n  json: {\n    inbox_triage: pick('Get triage'),\n    inbox_errors: pick('Get errors'),\n    alerts: pick('Get alerts'),\n    outbox: pick('Get outbox'),\n  },\n}];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "135b73e4-1e67-5bc7-ab5d-ab2a3fa20b14",
+      "name": "Respond export",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "deaa5027-bb8f-5e22-a82d-81b882116ec8",
+      "name": "Respond bad prefix",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'rejected', error_code: 'INVALID_FIELD', detail: 'prefix must be 8-64 characters from A-Z a-z 0-9 . _ : -' }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "4ced2d88-e5d4-5ce3-b005-050bec87611f",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ],
+      "parameters": {
+        "content": "## Export (harness only)\nGET /webhook/inbox-triage/export?prefix=<run id>\n\nReturns the four tables filtered by message_id prefix. It exposes stored data: keep it on 127.0.0.1 and in CI, never on a public instance (SPEC 3.4).",
+        "width": 560,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prefix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prefix": {
+      "main": [
+        [
+          {
+            "node": "Has prefix?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has prefix?": {
+      "main": [
+        [
+          {
+            "node": "Get triage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond bad prefix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get triage": {
+      "main": [
+        [
+          {
+            "node": "Get errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get errors": {
+      "main": [
+        [
+          {
+            "node": "Get alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get alerts": {
+      "main": [
+        [
+          {
+            "node": "Get outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get outbox": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine": {
+      "main": [
+        [
+          {
+            "node": "Respond export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60,
+    "errorWorkflow": "inboxTriageErr01"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Blocks a push unless the full leak scan (tree + every commit) comes back clean.
+# Enable once per clone:  git config core.hooksPath scripts/hooks
+# The private term list lives outside the repo; point LEAK_TERMS_FILE at it.
+root=$(git rev-parse --show-toplevel) || exit 1
+
+if [ -z "$LEAK_TERMS_FILE" ] || [ ! -f "$LEAK_TERMS_FILE" ]; then
+    echo "pre-push: set LEAK_TERMS_FILE to the private term list; push blocked." >&2
+    exit 1
+fi
+
+for py in py python3 python; do
+    if command -v "$py" >/dev/null 2>&1; then
+        "$py" -I "$root/scripts/check_leaks.py" --root "$root" --terms "$LEAK_TERMS_FILE"
+        status=$?
+        if [ $status -ne 0 ]; then
+            echo "pre-push: leak scan failed (exit $status); push blocked." >&2
+        fi
+        exit $status
+    fi
+done
+echo "pre-push: no Python found; push blocked." >&2
+exit 1

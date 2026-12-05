@@ -1,0 +1,478 @@
+{
+  "id": "inboxTriageAppr1",
+  "name": "Inbox triage - approve draft",
+  "active": false,
+  "nodes": [
+    {
+      "id": "0d25123e-1e07-5542-a4ed-e9cc463a7c41",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-triage/approve",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "25e2818e-5bfd-5daf-9d2c-99044094dae1"
+    },
+    {
+      "id": "3d93b3a1-ff9f-526d-939a-0d46817f4e62",
+      "name": "Approval request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Body: {message_id, decision: approve | reject, approver, edited_reply?} (SPEC 8).\nconst body = $input.first().json.body;\nconst ID_RX = /^[A-Za-z0-9._:-]{1,64}$/;\nconst bad = (detail) => [{ json: { ok: false, http_status: 400, response: { status: 'rejected', error_code: 'INVALID_FIELD', detail } } }];\nif (body === null || typeof body !== 'object' || Array.isArray(body)) return bad('the body must be a JSON object');\nif (typeof body.message_id !== 'string' || !ID_RX.test(body.message_id)) return bad('message_id is missing or invalid');\nif (!['approve', 'reject'].includes(body.decision)) return bad('decision must be approve or reject');\nif (typeof body.approver !== 'string' || !body.approver.trim() || body.approver.length > 100) {\n  return bad('approver must be a non-empty string of up to 100 characters');\n}\nif (body.edited_reply !== undefined && body.edited_reply !== null\n    && (typeof body.edited_reply !== 'string' || !body.edited_reply.trim() || body.edited_reply.length > 4000)) {\n  return bad('edited_reply must be a non-empty string of up to 4000 characters');\n}\nreturn [{\n  json: {\n    ok: true,\n    message_id: body.message_id,\n    decision: body.decision,\n    approver: body.approver.trim(),\n    edited_reply: typeof body.edited_reply === 'string' ? body.edited_reply : null,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "b5d391fa-a694-5687-9175-43f982f8e287",
+      "name": "Valid body?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fd095d41-d021-5a7a-baa1-ad9bd78b3e01",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2a268d9c-0509-5a72-b5a1-73313bf9fd7b",
+      "name": "Find message",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_triage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Approval request').first().json.message_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dd4fe835-7ada-5a72-981f-d202d75c40e1",
+      "name": "Decide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// 404 if the message does not exist, 409 if its draft is not pending (already decided, or spam).\nconst req = $('Approval request').first().json;\nconst row = $input.first().json;\nif (row.id === undefined || row.id === null) {\n  return [{ json: { ok: false, http_status: 404, response: { status: 'not_found', message_id: req.message_id } } }];\n}\nif (row.reply_status !== 'pending_approval') {\n  return [{ json: { ok: false, http_status: 409, response: { status: 'conflict', message_id: req.message_id, reply_status: row.reply_status } } }];\n}\nreturn [{ json: { ok: true, draft_reply: row.draft_reply } }];\n"
+      }
+    },
+    {
+      "id": "9dd714eb-cea3-5ed4-beb9-21415d79d3fe",
+      "name": "Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ff07815b-5b84-517a-a02f-580a8680fd84",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "78eb8f40-02bb-5bc7-bdef-62cf415bdd35",
+      "name": "New status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const req = $('Approval request').first().json;\nreturn [{ json: { reply_status: req.decision === 'approve' ? 'approved' : 'rejected' } }];\n"
+      }
+    },
+    {
+      "id": "480b587f-b9f9-5289-8bd4-62f5c6a52ad3",
+      "name": "Update status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "inbox_triage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Approval request').first().json.message_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "737485d9-4df9-5fde-b18d-d33db540fb8f",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "39f575a5-f000-5254-8cf4-6a55d8d20b52",
+              "leftValue": "={{ $('Approval request').first().json.decision === 'approve' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4f8a89e1-0d23-5eac-b909-794589890e46",
+      "name": "Outbox row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// The only place that writes to outbox. Nothing is sent: the row is the outgoing message.\nconst req = $('Approval request').first().json;\nconst decision = $('Decide').first().json;\nreturn [{\n  json: {\n    message_id: req.message_id,\n    reply_text: req.edited_reply || decision.draft_reply,\n    approved_by: req.approver,\n    approved_at: new Date().toISOString(),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "7f4f1bd7-82e2-5596-b6d1-a3ab01b12d4b",
+      "name": "Write outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "outbox"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2ee27474-88ce-57df-bf04-f363f86f2f2c",
+      "name": "Respond decided",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: $('New status').first().json.reply_status, message_id: $('Approval request').first().json.message_id }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "91ba13b0-59cb-5402-8e6e-4ab22af40ac3",
+      "name": "Respond refused",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": "={{ $json.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "35bdc19f-05ad-54b1-85b0-f22a2ec25552",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ],
+      "parameters": {
+        "content": "## Human approval (SPEC 8)\nPOST /webhook/inbox-triage/approve with message_id, decision (approve | reject), approver and an optional edited_reply.\n\nOnly a pending draft can be decided: 409 otherwise, 404 if the message does not exist. Approval writes one outbox row; nothing is sent anywhere.",
+        "width": 620,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Approval request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval request": {
+      "main": [
+        [
+          {
+            "node": "Valid body?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid body?": {
+      "main": [
+        [
+          {
+            "node": "Find message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find message": {
+      "main": [
+        [
+          {
+            "node": "Decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide": {
+      "main": [
+        [
+          {
+            "node": "Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending?": {
+      "main": [
+        [
+          {
+            "node": "New status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New status": {
+      "main": [
+        [
+          {
+            "node": "Update status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update status": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Outbox row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond decided",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outbox row": {
+      "main": [
+        [
+          {
+            "node": "Write outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write outbox": {
+      "main": [
+        [
+          {
+            "node": "Respond decided",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60,
+    "errorWorkflow": "inboxTriageErr01"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
