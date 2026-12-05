@@ -10,6 +10,7 @@ What it looks for:
   - every patch in `git log -p --all`, so a secret deleted later still counts;
   - the author and committer of every commit, which must be the public
     identity below, and model trailers in commit messages.
+  - non-empty pinData in workflows/*.json, in the tree and in the history.
 
 Adapted for this repo:
   - `.n8n-data/` (n8n's local database, encryption key and logs) is never read;
@@ -29,6 +30,7 @@ Exit code 0 when nothing is found, 1 when something is, 2 when git fails.
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -81,6 +83,10 @@ MODEL_TRAILERS = re.compile(
     r"(?im)^\s*co-authored-by:|^\s*generated with\b|generated with \[?claude|noreply@anthropic\.com"
     "|\U0001F916"
 )
+
+# Pinned test data in an exported workflow ("pinData" with content) ships whatever was pinned,
+# often real request bodies. An added patch line that opens it without closing it is non-empty.
+PINDATA_ADDED = re.compile(r'^\+\s*"pinData"\s*:\s*\{\s*$')
 
 
 def fold(text):
@@ -165,6 +171,26 @@ def scan_tree(root, terms=()):
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
             findings += scan_text(line, "%s:%d" % (rel, lineno), terms)
+    return findings + scan_pindata(root)
+
+
+def scan_pindata(root):
+    """Exported workflows in workflows/ must have an empty pinData."""
+    findings = []
+    folder = os.path.join(root, "workflows")
+    if not os.path.isdir(folder):
+        return findings
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                pin = json.load(fh).get("pinData")
+        except (OSError, ValueError, AttributeError):
+            findings.append(("workflows/" + name, "unreadable workflow", ""))
+            continue
+        if pin:
+            findings.append(("workflows/" + name, "pinData", "%d pinned node(s)" % len(pin)))
     return findings
 
 
@@ -216,6 +242,8 @@ def scan_history(root, terms=(), name=EXPECTED_NAME, email=EXPECTED_EMAIL):
         if line.startswith("commit ") and len(line) == 47:
             current = "commit " + line[7:17] + " patch"
             continue
+        if PINDATA_ADDED.search(line):
+            findings.append((current, "pinData", "non-empty pinData added"))
         findings += scan_text(line, current, terms)
     return findings, commits
 
