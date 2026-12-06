@@ -116,7 +116,7 @@ None of this was needed for the runs under Results, which used only synthetic me
 
 - **Execution history.** n8n stores every execution's data, including the raw webhook body before masking and the request headers, in its local database. The headers include `X-Inbox-Token` in clear text, so anyone who can read the execution history or the database can call the webhooks. The main workflow keeps manual executions (`saveManualExecutions: true`) to make debugging in the editor easier. For real data, stop saving successful executions (`EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, `EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false`), and prune the rest (`EXECUTIONS_DATA_PRUNE=true` with a short `EXECUTIONS_DATA_MAX_AGE`, in hours). These variable names come from n8n's configuration package; their effect has not been tested here.
 - **Harness-only endpoints.** `export` and `setup` exist for the harness. Unpublish them (`unpublish:workflow`) outside harness runs.
-- **n8n version.** Move to a version that fixes GHSA-w6f8-8qh4-h3j4 (see Requirements) and repeat the checks listed in `ENTORNO.md`.
+- **n8n version.** Move to a version that fixes GHSA-w6f8-8qh4-h3j4 (see Requirements) and repeat the version checks described under Errors ("What changed on 2.49.9").
 
 ## The mock model
 
@@ -192,7 +192,7 @@ The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.
 - **n=130.** The Wilson interval still allows an error rate of about 3% on messages like these. Haiku ran once on this set; how much its answers vary between runs was not measured.
 - **Masking is a set of regular expressions.** Zero leaks means the 28 planted values were caught in the formats they were written in. A phone number in a format the patterns do not cover would reach the model, and names are not masked by design (see "What the masking protects, and what it does not").
 - **Failure cases 7 to 9 were tested only against the mock.** The mock imitates a timeout, a 529 and a non-JSON answer; the real API was not seen doing any of them.
-- **Sonnet was not run.** SPEC section 11.5 planned a blind holdout run of `claude-sonnet-5-5` beside Haiku. It was dropped: Haiku made no classification error on the held-out set, so Sonnet could only differ on three extraction answers, cost and latency, and this project calls the paid API only when there is no alternative. There is no comparison between models here.
+- **Sonnet was not run.** SPEC section 11.5 planned a blind holdout run of `claude-sonnet-5-5` beside Haiku. It was dropped: Haiku made no classification error on the held-out set, so there was no classification error left for Sonnet to fix, and this project calls the paid API only when there is no alternative. Whether Sonnet would do as well, better on the three extraction errors, or worse, was not measured. There is no comparison between models here.
 
 ## Differences from SPEC version 1
 
