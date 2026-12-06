@@ -12,7 +12,9 @@ import os
 import shutil
 import sys
 import tempfile
+import subprocess
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval"))
 import run as R  # noqa: E402
@@ -151,6 +153,41 @@ class BlindTest(unittest.TestCase):
         with open(os.path.join(self.root, "broken", "run.json"), "w") as fh:
             fh.write("{")
         self.assertEqual(R.prior_blind_runs("holdout", "live", "model-a", self.root), [])
+
+
+class GitCommitTest(unittest.TestCase):
+    """The blind gate needs workflows/ and eval/ committed; if git cannot say so, they count as dirty."""
+
+    def fake_git(self, head=(0, "abc123\n"), status=(0, "")):
+        def run(cmd, **kw):
+            code, out = head if "rev-parse" in cmd else status
+            return subprocess.CompletedProcess(cmd, code, stdout=out, stderr="fatal: something")
+        return mock.patch.object(R.subprocess, "run", side_effect=run)
+
+    def test_clean_and_dirty(self):
+        with self.fake_git():
+            self.assertEqual(R.git_commit(), {"commit": "abc123", "workflows_or_eval_dirty": False})
+        with self.fake_git(status=(0, " M workflows/inbox-triage.json\n")):
+            self.assertIs(R.git_commit()["workflows_or_eval_dirty"], True)
+
+    def test_a_failing_git_status_is_not_clean(self):
+        with self.fake_git(status=(128, "")):
+            self.assertIsNone(R.git_commit()["workflows_or_eval_dirty"])
+
+    def test_a_failing_rev_parse_gives_no_commit(self):
+        with self.fake_git(head=(128, "HEAD\n")):
+            info = R.git_commit()
+        self.assertIsNone(info["commit"])
+        self.assertIsNone(info["workflows_or_eval_dirty"])
+
+    def test_outside_a_repository(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            env = dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(tmp))
+            with mock.patch.object(R, "ROOT", R.pathlib.Path(tmp)), mock.patch.dict(os.environ, env):
+                self.assertIsNone(R.git_commit()["workflows_or_eval_dirty"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class CostTest(unittest.TestCase):

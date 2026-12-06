@@ -223,13 +223,19 @@ def wait_for(fn, seconds, every=2.0):
 # --------------------------------------------------------------------------
 
 def git_commit():
+    """HEAD and whether workflows/ or eval/ have uncommitted changes. If git fails (not installed,
+    not a repository, any exit code other than 0), both are None, and the blind gate treats None
+    as dirty: an unknown state is never taken for a clean one."""
+    unknown = {"commit": None, "workflows_or_eval_dirty": None}
     try:
         head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
         dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", "workflows", "eval"],
                                capture_output=True, text=True)
-        return {"commit": head.stdout.strip() or None, "workflows_or_eval_dirty": bool(dirty.stdout.strip())}
     except OSError:
-        return {"commit": None, "workflows_or_eval_dirty": None}
+        return unknown
+    if head.returncode != 0 or dirty.returncode != 0 or not head.stdout.strip():
+        return unknown
+    return {"commit": head.stdout.strip(), "workflows_or_eval_dirty": bool(dirty.stdout.strip())}
 
 
 def group_rows(export):
