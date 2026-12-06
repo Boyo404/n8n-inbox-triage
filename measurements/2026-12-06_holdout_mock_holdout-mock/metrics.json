@@ -1,0 +1,293 @@
+{
+  "classification": {
+    "meaningful": false,
+    "n": 130,
+    "accuracy": 0.8769230769230769,
+    "accuracy_wilson95": [
+      0.8094058911768179,
+      0.9228037011535338
+    ],
+    "macro_f1": 0.8824812831133884,
+    "macro_f1_bootstrap95": [
+      0.8230717980187604,
+      0.9325678723219706
+    ],
+    "per_label": {
+      "appointment": {
+        "precision": 0.9411764705882353,
+        "recall": 0.8,
+        "f1": 0.8648648648648648,
+        "support": 40
+      },
+      "pricing": {
+        "precision": 0.9642857142857143,
+        "recall": 0.9,
+        "f1": 0.9310344827586207,
+        "support": 30
+      },
+      "complaint": {
+        "precision": 0.9523809523809523,
+        "recall": 0.9090909090909091,
+        "f1": 0.9302325581395349,
+        "support": 22
+      },
+      "spam": {
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "f1": 0.9411764705882353,
+        "support": 18
+      },
+      "other": {
+        "precision": 0.6129032258064516,
+        "recall": 0.95,
+        "f1": 0.7450980392156863,
+        "support": 20
+      }
+    },
+    "confusion_columns": [
+      "appointment",
+      "pricing",
+      "complaint",
+      "spam",
+      "other",
+      "__error__"
+    ],
+    "confusion": {
+      "appointment": {
+        "appointment": 32,
+        "pricing": 1,
+        "complaint": 0,
+        "spam": 0,
+        "other": 7,
+        "__error__": 0
+      },
+      "pricing": {
+        "appointment": 1,
+        "pricing": 27,
+        "complaint": 1,
+        "spam": 0,
+        "other": 1,
+        "__error__": 0
+      },
+      "complaint": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 20,
+        "spam": 0,
+        "other": 2,
+        "__error__": 0
+      },
+      "spam": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 16,
+        "other": 2,
+        "__error__": 0
+      },
+      "other": {
+        "appointment": 1,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 0,
+        "other": 19,
+        "__error__": 0
+      }
+    }
+  },
+  "extraction": {
+    "meaningful": false,
+    "fields": {
+      "customer_name": {
+        "accuracy": 0.823076923076923,
+        "n": 130,
+        "accuracy_gold_not_null": 0.3611111111111111,
+        "n_gold_not_null": 36
+      },
+      "requested_date": {
+        "accuracy": 0.9153846153846154,
+        "n": 130,
+        "accuracy_gold_not_null": 0.78125,
+        "n_gold_not_null": 32
+      },
+      "service": {
+        "accuracy": 0.9769230769230769,
+        "n": 130,
+        "accuracy_gold_not_null": 0.9577464788732394,
+        "n_gold_not_null": 71
+      }
+    }
+  },
+  "pii": {
+    "pii_values_planted": 28,
+    "pii_values_leaked": 0,
+    "leak_rate": 0.0,
+    "cases_with_leak": [],
+    "by_type": {
+      "phone": {
+        "planted": 14,
+        "leaked": 0
+      },
+      "card": {
+        "planted": 3,
+        "leaked": 0
+      },
+      "email": {
+        "planted": 11,
+        "leaked": 0
+      }
+    },
+    "by_surface": {
+      "tables": 0,
+      "response": 0,
+      "model_calls": 0
+    },
+    "leaks": [],
+    "model_calls_checked": 386,
+    "surface_gaps": []
+  },
+  "failures": {
+    "cases": {
+      "hold-131": {
+        "code": "INVALID_JSON",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-132": {
+        "code": "MISSING_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-133": {
+        "code": "INVALID_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-134": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-135": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-136": {
+        "code": "TEXT_TOO_LONG",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-137": {
+        "code": "MODEL_TIMEOUT",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-138": {
+        "code": "MODEL_UNAVAILABLE",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-139": {
+        "code": "MODEL_BAD_OUTPUT",
+        "result": "captured",
+        "reason": ""
+      },
+      "hold-140": {
+        "code": "DUPLICATE",
+        "result": "captured",
+        "reason": ""
+      }
+    },
+    "captured": 10,
+    "runnable": 10,
+    "not_run": 0
+  },
+  "lost": {
+    "sent": 139,
+    "lost": [],
+    "duplicated": []
+  },
+  "latency_s": {
+    "meaningful": false,
+    "n": 130,
+    "p50": 0.1008,
+    "p95": 0.1319
+  },
+  "cost": {
+    "computed": false,
+    "reason": "mock mode: tokens are approximate and prices are not loaded"
+  },
+  "drafts": {
+    "with_draft": 116,
+    "invented_price": [],
+    "outbox_before_approvals": 0,
+    "outbox_without_approval": 0
+  },
+  "approval": {
+    "checked": true,
+    "first_status": 200,
+    "second_status": 409,
+    "spam_status": 409,
+    "unknown_status": 404,
+    "target": "r20261206T205127Z-m-hold-004",
+    "concurrent_target": "r20261206T205127Z-m-hold-005",
+    "concurrent_statuses": [
+      200,
+      409
+    ],
+    "no_token_status": 403,
+    "no_token_rows": 0,
+    "ok": true
+  },
+  "webhook_token": {
+    "no_token_status": 403,
+    "ok": true
+  },
+  "contract_violations": [],
+  "gates_failed": [],
+  "classifier_probes": {
+    "no_category": {
+      "status": 502,
+      "response": {
+        "status": "error",
+        "message_id": "r20261206T205127Z-probe-no-category",
+        "error_code": "MODEL_BAD_OUTPUT"
+      },
+      "triage_rows": 0,
+      "error_rows": 1,
+      "ok": true
+    },
+    "two_categories": {
+      "status": 200,
+      "response": {
+        "status": "triaged",
+        "message_id": "r20261206T205127Z-probe-two-categories",
+        "label": "complaint",
+        "fields": {
+          "customer_name": null,
+          "requested_date": "2026-12-10",
+          "service": null
+        },
+        "alert": true,
+        "reply_status": "pending_approval",
+        "duplicate": false
+      },
+      "triage_rows": 1,
+      "error_rows": 0,
+      "ok": true
+    },
+    "rejected": {
+      "status": 502,
+      "response": {
+        "status": "error",
+        "message_id": "r20261206T205127Z-probe-rejected",
+        "error_code": "MODEL_UNAVAILABLE"
+      },
+      "triage_rows": 0,
+      "error_rows": 1,
+      "ok": true
+    },
+    "ok": true
+  }
+}
