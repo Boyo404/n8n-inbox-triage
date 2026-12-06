@@ -5,6 +5,7 @@ import io
 import json
 import os
 import secrets
+import socket
 import sys
 import tempfile
 import threading
@@ -314,6 +315,33 @@ class UpstreamCheckTest(unittest.TestCase):
                     code = P.main(["--max-usd=" + value, "--port", "0"])
                 self.assertEqual(code, 2)
                 self.assertIn("max_usd", err.getvalue())
+
+    def test_a_port_in_use_is_not_shared(self):
+        # On Windows two sockets that both set SO_REUSEADDR can bind the same port; n8n's calls (and
+        # the key) could then reach whichever process answers. The other socket here sets it too.
+        with socket.socket() as other:
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            other.bind(("127.0.0.1", 0))
+            other.listen(1)
+            port = other.getsockname()[1]
+            server = None
+            try:
+                with self.assertRaises(OSError):
+                    server = P.make_server(1.0, PRICES, port=port)
+            finally:
+                if server:
+                    server.server_close()
+
+    @unittest.skipUnless(hasattr(socket, "SO_EXCLUSIVEADDRUSE"), "Windows only")
+    def test_nobody_else_can_bind_the_proxy_port(self):
+        server = P.make_server(1.0, PRICES, port=0)
+        try:
+            with socket.socket() as other:
+                other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                with self.assertRaises(OSError):
+                    other.bind(("127.0.0.1", server.server_address[1]))
+        finally:
+            server.server_close()
 
     def test_listens_on_loopback_only(self):
         with self.assertRaises(ValueError):

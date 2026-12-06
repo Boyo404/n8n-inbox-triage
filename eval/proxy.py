@@ -34,6 +34,7 @@ import json
 import math
 import os
 import pathlib
+import socket
 import ssl
 import sys
 import threading
@@ -322,6 +323,16 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # On Windows, SO_REUSEADDR lets two sockets share a port, so another process could take n8n's
+    # calls (and the key). The proxy never shares its port: no SO_REUSEADDR, and on Windows
+    # SO_EXCLUSIVEADDRUSE, so nobody can bind it while it runs. A busy port is an OSError.
+    allow_reuse_address = False
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, client_address):  # no traceback: it could quote request data
         print("proxy: error handling a request (%s)" % sys.exc_info()[0].__name__, file=sys.stderr)

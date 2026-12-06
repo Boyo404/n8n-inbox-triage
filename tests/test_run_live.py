@@ -1,7 +1,7 @@
 """Live-mode pieces of eval/run.py, without n8n and without the network.
 
-The end-to-end live path (n8n -> proxy -> model) is exercised by hand on a disposable instance
-with the mock standing in for the API; these tests cover the decisions the harness makes.
+The live path from run() through the proxy to a model is covered end to end, with a fake n8n and
+the mock standing in for the API, in test_run_live_e2e.py; these tests cover single decisions.
 """
 
 import argparse

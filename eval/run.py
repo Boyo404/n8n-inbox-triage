@@ -59,6 +59,9 @@ SETTLE_TIMEOUT = 120  # seconds to wait for the sweeper after the last case
 # that n8n does not retry: since 2.49.9 it is the only way left to reach the 502 MODEL_UNAVAILABLE
 # branch, because a 529 is retried past the 60 s timeout (SPEC 9).
 PROBES = (("no_category", "MODEL_BAD_OUTPUT"), ("two_categories", "complaint"), ("rejected", "MODEL_UNAVAILABLE"))
+# Where the in-process proxy forwards. Always the real API; tests replace it with the mock on
+# 127.0.0.1 (proxy.check_upstream allows nothing else). Deliberately not a command-line option.
+PROXY_UPSTREAM = P.ANTHROPIC
 TOKEN_HEADER = "X-Inbox-Token"  # the webhooks' Header Auth credential (scripts/mock_credential.py)
 DEFAULT_TOKEN_FILE = ROOT / ".n8n-data" / "webhook-token.txt"  # git-ignored
 N8N_HEADERS = {}  # filled in run(); sent to n8n only, never to the mock, never written to measurements/
@@ -360,7 +363,8 @@ def run(args):
         else:
             parsed = urllib.parse.urlparse(calls_base)
             try:
-                proxy_server = P.make_server(args.max_usd, prices, host=parsed.hostname, port=parsed.port or 80)
+                proxy_server = P.make_server(args.max_usd, prices, host=parsed.hostname, port=parsed.port,
+                                             upstream=PROXY_UPSTREAM)
             except OSError as exc:
                 print("cannot start the proxy on %s (%s); stop the other one or use --external-proxy"
                       % (calls_base, type(exc).__name__), file=sys.stderr)
