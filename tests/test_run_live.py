@@ -42,7 +42,7 @@ class PrecheckTest(unittest.TestCase):
         self.assertEqual(R.live_precheck(args(), PRICES), [])
 
     def test_limit_is_required(self):
-        for value in (None, 0, -0.5):
+        for value in (None, 0, -0.5, float("nan"), float("inf"), float("-inf")):
             with self.subTest(value=value):
                 self.assertTrue(any("--max-usd" in p for p in R.live_precheck(args(max_usd=value), PRICES)))
 
@@ -84,6 +84,14 @@ class MainRefusesTest(unittest.TestCase):
                                    "--max-usd", "1"])
         self.assertEqual(code, 2)
         self.assertIn("no complete price", err)
+
+    def test_limit_that_is_not_a_finite_positive_number(self):
+        for value in ("nan", "inf", "0"):
+            with self.subTest(value=value):
+                code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "claude-haiku-5-5",
+                                           "--max-usd", value])
+                self.assertEqual(code, 2)
+                self.assertIn("--max-usd is required", err)
 
     def test_non_local_proxy(self):
         code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "x", "--max-usd", "1",

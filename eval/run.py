@@ -243,8 +243,8 @@ def group_rows(export):
 def live_precheck(args, prices):
     """Reasons a live run must not start (nothing has been sent yet)."""
     problems = []
-    if args.max_usd is None or args.max_usd <= 0:
-        problems.append("--max-usd is required in live mode (a positive amount in USD)")
+    if not P.valid_limit(args.max_usd):
+        problems.append("--max-usd is required in live mode (a finite amount in USD, above 0)")
     if not args.model:
         problems.append("--model is required in live mode (the model id the workflow asks for)")
     elif P.price_for(args.model, prices) is None:

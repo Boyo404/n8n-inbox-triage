@@ -302,9 +302,18 @@ class UpstreamCheckTest(unittest.TestCase):
                     P.State(1.0, PRICES, upstream=url)
 
     def test_limit_is_mandatory(self):
-        for value in (None, 0, -1):
-            with self.assertRaises(ValueError):
+        for value in (None, 0, -1, float("nan"), float("inf"), float("-inf"), "1", True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
                 P.State(value, PRICES)
+
+    def test_command_line_refuses_a_limit_that_is_not_a_finite_positive_number(self):
+        for value in ("nan", "inf", "-inf", "0", "-1"):
+            with self.subTest(value=value):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    code = P.main(["--max-usd=" + value, "--port", "0"])
+                self.assertEqual(code, 2)
+                self.assertIn("max_usd", err.getvalue())
 
     def test_listens_on_loopback_only(self):
         with self.assertRaises(ValueError):

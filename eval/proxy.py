@@ -31,6 +31,7 @@ import argparse
 import datetime as dt
 import http.client
 import json
+import math
 import os
 import pathlib
 import ssl
@@ -129,6 +130,12 @@ def usage_from_answer(content_type, raw):
 # State
 # --------------------------------------------------------------------------
 
+def valid_limit(value):
+    """True for a spending limit that can stop a run: a finite number above 0 (not nan, not inf)."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value) and value > 0)
+
+
 def check_upstream(url):
     """Only the real API, or 127.0.0.1 for the tests: the key must not reach any other host."""
     parsed = urlparse(url)
@@ -139,8 +146,8 @@ def check_upstream(url):
 
 class State:
     def __init__(self, max_usd, prices, upstream=ANTHROPIC, log_path=None):
-        if max_usd is None or max_usd <= 0:
-            raise ValueError("max_usd must be a positive number")
+        if not valid_limit(max_usd):
+            raise ValueError("max_usd must be a finite number above 0")
         if not check_upstream(upstream):
             raise ValueError("upstream must be %s (or 127.0.0.1 in tests)" % ANTHROPIC)
         self.lock = threading.Lock()
