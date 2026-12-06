@@ -77,6 +77,22 @@ class ArrancarAllowListTest(unittest.TestCase):
         res = run(["--version"], self.tmp)
         self.assertNotIn("-DataDir no puede", res.stdout + res.stderr)
 
+    # n8n takes the model key from its encrypted credential, never from the environment, so the
+    # ANTHROPIC_API_KEY that live runs set at user scope must not reach the n8n process. A fake
+    # n8n.cmd first on PATH reports only whether the variable is defined, never its value.
+    def test_n8n_does_not_inherit_the_api_key(self):
+        fake_bin = os.path.join(self.tmp, "bin")
+        os.makedirs(fake_bin)
+        with open(os.path.join(fake_bin, "n8n.cmd"), "w", encoding="ascii") as fh:
+            fh.write("@echo off\r\nif defined ANTHROPIC_API_KEY (echo KEY-PRESENT) else (echo KEY-ABSENT)\r\n")
+        env = dict(os.environ, PATH=fake_bin + os.pathsep + os.environ.get("PATH", ""),
+                   ANTHROPIC_API_KEY="fake-value-for-the-test")
+        command = "& '%s' -DataDir '%s' -Port 5699 -N8nArgs @('list:workflow')" % (
+            SCRIPT, os.path.join(self.tmp, "data"))
+        res = subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+                             capture_output=True, text=True, timeout=60, env=env)
+        self.assertIn("KEY-ABSENT", res.stdout, res.stdout + res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
