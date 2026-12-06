@@ -1,0 +1,186 @@
+"""Import the real Anthropic credential into n8n, pointed at the logging proxy (live runs).
+
+    python scripts/live_credential.py [--data-dir .n8n-data] [--port 5680] [--proxy-url http://127.0.0.1:8098]
+
+Run it with n8n STOPPED, from a shell where ANTHROPIC_API_KEY is set. What it does:
+  1. reads the key from ANTHROPIC_API_KEY (nothing else: no argument, no file);
+  2. writes the credential JSON to a new file in the user's temp folder, outside the repo. On
+     Windows the file's inherited permissions are removed and only the current user is granted
+     access (icacls) before the key is written;
+  3. imports it with `arrancar.ps1 -N8nArgs import:credentials` (already on its allow list). The
+     command line carries only the file path; the child process does not inherit ANTHROPIC_API_KEY.
+     n8n encrypts the data with its own key when it imports it;
+  4. deletes the file in a `finally`, and fails if it is still there;
+  5. searches, byte by byte, for the key in clear (UTF-8 and UTF-16) in the n8n data folder, the
+     repo (except .git and the sealed data/holdout.jsonl) and any cred-live-* file left in the temp
+     folder, and prints only how
+     many files contain it. Any hit is exit code 1.
+
+The credential keeps the id and name the workflows use ("Anthropic (inbox triage)"), so it
+replaces the mock one. Its Base URL is the proxy, so n8n can only reach the API through it: with
+the proxy stopped, model calls fail instead of spending without a log.
+
+The key is never printed. n8n's own output is shown with the key replaced by ***.
+"""
+
+import argparse
+import getpass
+import json
+import os
+import pathlib
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mock_credential import ANTHROPIC_ID, ANTHROPIC_NAME  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ARRANCAR = ROOT / "arrancar.ps1"
+ENV_VAR = "ANTHROPIC_API_KEY"
+SKIP_IN_REPO = {ROOT / ".git", ROOT / "data" / "holdout.jsonl"}  # holdout: sealed, never opened
+
+
+def is_local(url):
+    return url.startswith(("http://127.0.0.1:", "http://localhost:"))
+
+
+def port_in_use(port, host="127.0.0.1"):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(1)
+        return sock.connect_ex((host, port)) == 0
+
+
+def credential_json(key, proxy_url):
+    return json.dumps([{"id": ANTHROPIC_ID, "name": ANTHROPIC_NAME, "type": "anthropicApi",
+                        "data": {"apiKey": key, "url": proxy_url}}], indent=2) + "\n"
+
+
+def restrict_to_user(path):
+    """Windows: drop inherited permissions and grant only the current user. Returns icacls' answer."""
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+        return "chmod 600"
+    res = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", "%s:F" % getpass.getuser()],
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        raise OSError("icacls failed with exit code %d" % res.returncode)
+    shown = subprocess.run(["icacls", str(path)], capture_output=True, text=True).stdout
+    return " ".join(shown.replace(str(path), "").split())
+
+
+def import_command(data_dir, port, cred_path):
+    quote = lambda s: "'" + str(s).replace("'", "''") + "'"
+    command = "& %s -DataDir %s -Port %d -N8nArgs @('import:credentials', %s)" % (
+        quote(ARRANCAR), quote(data_dir), port, quote("--input=%s" % cred_path))
+    return [shutil.which("powershell") or "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-Command", command]
+
+
+def run_import(cmd, env):
+    res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=300)
+    return res.returncode, (res.stdout or "") + (res.stderr or "")
+
+
+def redact(text, key):
+    return text.replace(key, "***") if key else text
+
+
+def files_containing(key, roots, skip=()):
+    """Files under `roots` whose bytes contain the key in UTF-8 or UTF-16-LE. Never prints contents."""
+    needles = (key.encode("utf-8"), key.encode("utf-16-le"))
+    skip = {pathlib.Path(p).resolve() for p in skip}
+    hits, scanned = [], 0
+    stack = [pathlib.Path(r) for r in roots if pathlib.Path(r).exists()]
+    seen = set()
+    while stack:
+        path = stack.pop()
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if resolved in skip or resolved in seen:
+            continue
+        seen.add(resolved)
+        if path.is_dir() and not path.is_symlink():
+            try:
+                stack.extend(path.iterdir())
+            except OSError:
+                continue
+        elif path.is_file():
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            scanned += 1
+            if any(n in data for n in needles):
+                hits.append(path)
+    return hits, scanned
+
+
+def main(argv=None, environ=None, runner=run_import):
+    environ = os.environ if environ is None else environ
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--data-dir", default=str(ROOT / ".n8n-data"))
+    ap.add_argument("--port", type=int, default=5680, help="n8n's port, which must be free (n8n stopped)")
+    ap.add_argument("--proxy-url", default="http://127.0.0.1:8098", help="Base URL stored in the credential")
+    ap.add_argument("--temp-dir", default=None, help="where the temporary file goes (default: the user's temp)")
+    args = ap.parse_args(argv)
+
+    key = (environ.get(ENV_VAR) or "").strip()
+    if not key:
+        print("%s is not set in this shell (open a new one after setting it)" % ENV_VAR, file=sys.stderr)
+        return 2
+    if not is_local(args.proxy_url):
+        print("refusing: the Base URL must be the local proxy (http://127.0.0.1:<port>)", file=sys.stderr)
+        return 2
+    if port_in_use(args.port):
+        print("port %d is in use: stop n8n before importing" % args.port, file=sys.stderr)
+        return 2
+    temp_dir = pathlib.Path(args.temp_dir or tempfile.gettempdir()).resolve()
+    if temp_dir == ROOT or ROOT in temp_dir.parents:
+        print("refusing: the temporary file must be outside the repo", file=sys.stderr)
+        return 2
+
+    fd, name = tempfile.mkstemp(prefix="cred-live-", suffix=".json", dir=str(temp_dir))
+    path = pathlib.Path(name)
+    code, output = 1, ""
+    try:
+        acl = restrict_to_user(path)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fd = None
+            fh.write(credential_json(key, args.proxy_url))
+        print("temporary file %s; access: %s" % (path, acl))
+        child_env = {k: v for k, v in environ.items() if k.upper() != ENV_VAR}
+        code, output = runner(import_command(args.data_dir, args.port, path), child_env)
+    finally:
+        if fd is not None:
+            os.close(fd)
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+    if path.exists():
+        print("the temporary file could not be deleted: %s" % path, file=sys.stderr)
+        return 1
+    print(redact(output, key).strip())
+    print("temporary file deleted: %s" % (not path.exists()))
+    if code != 0:
+        print("import failed with exit code %d" % code, file=sys.stderr)
+        return 1
+
+    leftovers = sorted(temp_dir.glob("cred-live-*"))
+    hits, scanned = files_containing(key, [args.data_dir, ROOT] + leftovers, skip=SKIP_IN_REPO)
+    print("key in clear: %d of %d files (n8n data folder, repo without .git and the holdout, "
+          "cred-live-* files left in the temp folder: %d)"
+          % (len(hits), scanned, len(leftovers)))
+    for hit in hits:
+        print("  found in %s" % hit, file=sys.stderr)
+    print("Base URL: %s. Start n8n with arrancar.ps1; live runs go through eval/run.py --mode live." % args.proxy_url)
+    return 1 if hits else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
