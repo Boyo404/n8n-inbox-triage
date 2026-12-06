@@ -37,7 +37,7 @@ Model calls retry twice, 2 s apart. If they still fail, the red branch writes an
 The workflow timeout is 60 s. In n8n 2.18.5 and 2.49.9 a timeout cancels the execution, the client gets n8n's own 500, and **the Error Workflow does not run** (`workflow-runner.js` returns early for cancellations; observed on a test instance). To keep that message from being lost, each accepted message writes an `inflight` marker that its execution removes when it ends. Every 15 s the error workflow logs `MODEL_TIMEOUT` for markers older than 75 s.
 
 **What changed on 2.49.9.** Measured on a fresh 2.49.9 instance on 2026-12-05:
-- A model that keeps answering 529 is now retried by LangChain with exponential backoff before the node sees the failure (the mock logged 11 calls in the 57 s before the timeout). A persistent outage therefore hits the 60 s timeout and ends as n8n's 500 plus a `MODEL_TIMEOUT` row, not as a 502 `MODEL_UNAVAILABLE`. Nothing is lost. Decision of 2026-12-05: the 60 s limit stays, and a model that keeps answering 529 is expected to end as `MODEL_TIMEOUT`; the harness maps the unavailable-model case to that outcome (SPEC section 9). A short overload now heals by itself: a 529 lasting 3 s gave a normal answer in 3.9 s.
+- A model that keeps answering 529 is now retried by LangChain with exponential backoff before the node sees the failure (the mock logged 11 calls in the 57 s before the timeout). A persistent outage therefore hits the 60 s timeout and ends as n8n's 500 plus a `MODEL_TIMEOUT` row, not as a 502 `MODEL_UNAVAILABLE`. Nothing is lost. Decision of 2026-12-05: the 60 s limit stays, and a model that keeps answering 529 is expected to end as `MODEL_TIMEOUT`; the harness maps the unavailable-model case to that outcome (SPEC section 9). A short overload now recovers on its own: a 529 lasting 3 s gave a normal answer in 3.9 s.
 - The 502 `MODEL_UNAVAILABLE` branch is still reached by model errors that n8n does not retry. Every harness run checks it with a mock that answers 400 to every call: three tries, then a 502 and one error row.
 - A parse failure now reads "Model output doesn't fit required format"; the error row maps both wordings to `MODEL_BAD_OUTPUT`.
 - Unchanged: the 422 for broken JSON, the timeout without the Error Workflow, Guardrails dropping failed items in Sanitize mode, the classifier dropping an item with no category, and the 403 without the token.
@@ -53,7 +53,7 @@ Two more limits:
 
 ## Run it locally (mock model, no API key)
 
-Requirements: n8n 2.49.9 and Python 3.10+ (standard library only). The workflows were built on 2.18.5, which is affected by GHSA-w6f8-8qh4-h3j4 (fixed in 2.49.2); do not use 2.18.5. They were measured again on 2.49.9; what changed is under Errors. Windows PowerShell commands; every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
+Requirements: n8n 2.49.9 and Python 3.10+ (standard library only). The workflows were built on 2.18.5, which is affected by GHSA-w6f8-8qh4-h3j4 (fixed in 2.49.2); do not use 2.18.5. They were measured again on 2.49.9; what changed is under Errors. The commands are for Windows PowerShell, and every n8n command goes through `arrancar.ps1`, which binds n8n to 127.0.0.1 and uses the project's own data folder.
 
 ```
 python eval/mock_llm.py                                       # terminal 1: mock model on 127.0.0.1:8099
@@ -92,7 +92,7 @@ How to give `live_credential.py` the key, step by step:
 
    Do not type `$env:ANTHROPIC_API_KEY = '<the key>'`: PowerShell's PSReadLine saves command lines to a history file on disk, so the key would stay there.
 
-The key is never pasted into the chat of a coding assistant, and a coding assistant is never asked to run this step: whatever it reads or runs goes to its model. You run `live_credential.py` yourself, in your own terminal.
+Never paste the key into the chat of a coding assistant, and never ask one to run this step: whatever it reads or runs goes to its model. Run `live_credential.py` yourself, in your own terminal.
 
 - If `ANTHROPIC_API_KEY` is set, `live_credential.py` uses it and does not ask; set it only for the session that runs the script, and remove it when the script ends. Never store it at user or system level: every process the user starts inherits those variables, coding assistants included. `live_credential.py` is the only step that needs the key. `eval/run.py` and `eval/proxy.py` do not need it: n8n sends the key from its encrypted credential, and it only passes through the proxy (inside the `eval/run.py` process unless `--external-proxy` is used) as a header that is never written down. On Windows, `live_credential.py` warns if the variable is stored at user or system level (it checks that the name exists in the registry and never reads the value).
 - `live_credential.py` writes the credential to a temporary file in the user's temp folder, readable only by the current user, imports it with `arrancar.ps1 -N8nArgs import:credentials` and deletes it in a `finally`. Then it searches the n8n data folder and the repo for the key in clear and fails on any hit. On a fresh data folder, run it before `scripts/instalar.ps1`, which cannot publish the main workflow without this credential. `arrancar.ps1` removes `ANTHROPIC_API_KEY` from n8n's environment; n8n reads the key only from its encrypted credential.
@@ -112,7 +112,7 @@ The pre-push hook in `scripts/hooks/` runs the leak scan over the files git trac
 
 ## Before real data
 
-None of this was needed for the runs under Results, which used only synthetic messages, and all of it is needed before a real customer message:
+The runs under Results used only synthetic messages and needed none of this. Do all of it before the workflow sees a real customer message:
 
 - **Execution history.** n8n stores every execution's data, including the raw webhook body before masking and the request headers, in its local database. The headers include `X-Inbox-Token` in clear text, so anyone who can read the execution history or the database can call the webhooks. The main workflow keeps manual executions (`saveManualExecutions: true`) to make debugging in the editor easier. For real data, stop saving successful executions (`EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, `EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false`), and prune the rest (`EXECUTIONS_DATA_PRUNE=true` with a short `EXECUTIONS_DATA_MAX_AGE`, in hours). These variable names come from n8n's configuration package; their effect has not been tested here.
 - **Harness-only endpoints.** `export` and `setup` exist for the harness. Unpublish them (`unpublish:workflow`) outside harness runs.
@@ -169,7 +169,7 @@ The 60 development cases were used while the workflow was built, so they show th
 
 Live, `claude-haiku-5-5` (`measurements/2026-12-06_dev_live_live-haiku-5-5-dev/`, commit `128922e`): 50 of 50 classified correctly (95% Wilson interval 92.9%-100.0%), 0 of 56 accepted messages lost, 0 of 10 planted values leaked with 142 model calls checked, 7 of 7 runnable failure cases captured (3 not run), 0.38 USD per 1,000 messages, latency p50 / p95 of 3.33 s / 3.98 s.
 
-Mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-phones/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
+Mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-phones/`). The mock stands in for the model, so this run checks the workflow around it. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
 
 | Check | 2.49.9 | 2.18.5 |
 |---|---|---|
@@ -183,7 +183,7 @@ Mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_
 | Double approval, sequential and simultaneous | one outbox row and a 409 | same |
 | Contract violations in responses | 0 | 0 |
 
-The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 83 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). The mock's classification and extraction scores are in `metrics.json` but are not meaningful: they measure its keyword rules, not Claude.
+The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 83 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). The mock's classification and extraction scores are in `metrics.json` but are not meaningful, because they measure its keyword rules.
 
 ### Caveats
 
