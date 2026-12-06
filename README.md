@@ -126,7 +126,7 @@ In normal mode it answers with simple keyword rules. They never open the dataset
 
 ## Results
 
-All runs below used n8n 2.49.9 on 127.0.0.1, with node Claude asking for `claude-haiku-5-5`. Every number comes from the `report.md` or `metrics.json` of the folder named next to it.
+Every run below except the 2.18.5 comparison used n8n 2.49.9 on 127.0.0.1, with node Claude asking for `claude-haiku-5-5`. Every number comes from the files of the measurement folder named next to it (`report.md`, `metrics.json`, `rows.json`); counts such as "70 of 71" are computed from the rates and totals in `metrics.json`.
 
 ### Held-out set, blind run
 
