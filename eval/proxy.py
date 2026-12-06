@@ -342,8 +342,9 @@ class Server(ThreadingHTTPServer):
 def make_server(max_usd, prices, host="127.0.0.1", port=8098, upstream=ANTHROPIC, log_path=None):
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the proxy listens on 127.0.0.1 only")
+    state = State(max_usd, prices, upstream, log_path)  # validates the limit and upstream before the port opens
     server = Server((host, port), Handler)
-    server.state = State(max_usd, prices, upstream, log_path)
+    server.state = state
     return server
 
 

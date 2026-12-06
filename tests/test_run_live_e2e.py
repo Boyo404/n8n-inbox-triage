@@ -244,6 +244,11 @@ class LiveRunEndToEndTest(unittest.TestCase):
         self.run_main()
         port = int(self.proxy_url.rsplit(":", 1)[1])
         with socket.socket() as sock:
+            if os.name != "nt":
+                # Linux keeps a closed connection's port in TIME_WAIT; SO_REUSEADDR allows that rebind
+                # (the proxy sets it too there) but still fails while a socket listens on the port.
+                # On Windows the option would let two sockets share the port, so it stays off.
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("127.0.0.1", port))  # would raise if the in-process proxy were still bound
 
 

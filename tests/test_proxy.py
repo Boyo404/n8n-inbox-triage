@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -306,6 +307,15 @@ class UpstreamCheckTest(unittest.TestCase):
         for value in (None, 0, -1, float("nan"), float("inf"), float("-inf"), "1", True):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 P.State(value, PRICES)
+
+    def test_a_bad_limit_or_upstream_never_opens_the_port(self):
+        cases = [("nan", {"max_usd": float("nan")}), ("zero", {"max_usd": 0}),
+                 ("upstream", {"max_usd": 1.0, "upstream": "https://example.com"})]
+        for name, kwargs in cases:
+            with self.subTest(name=name):
+                with mock.patch.object(P, "Server") as server_class, self.assertRaises(ValueError):
+                    P.make_server(prices=PRICES, port=0, **kwargs)
+                server_class.assert_not_called()
 
     def test_command_line_refuses_a_limit_that_is_not_a_finite_positive_number(self):
         for value in ("nan", "inf", "-inf", "0", "-1"):
