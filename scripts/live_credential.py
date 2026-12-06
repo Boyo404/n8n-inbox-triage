@@ -12,7 +12,8 @@ Run it with n8n STOPPED, from a shell where ANTHROPIC_API_KEY is set. What it do
      n8n encrypts the data with its own key when it imports it;
   4. deletes the file in a `finally`, and fails if it is still there;
   5. searches, byte by byte, for the key in clear (UTF-8 and UTF-16) in the n8n data folder, the
-     repo (except .git and the sealed data/holdout.jsonl) and any cred-live-* file left in the temp
+     repo (except .git, the sealed data/holdout.jsonl and n8n's .n8n/config, which holds its
+     encryption key and is never opened) and any cred-live-* file left in the temp
      folder, and prints only how
      many files contain it. Any hit is exit code 1.
 
@@ -172,7 +173,9 @@ def main(argv=None, environ=None, runner=run_import):
         return 1
 
     leftovers = sorted(temp_dir.glob("cred-live-*"))
-    hits, scanned = files_containing(key, [args.data_dir, ROOT] + leftovers, skip=SKIP_IN_REPO)
+    # n8n's own encryption key (<data>/.n8n/config) is never opened (ENTORNO.md).
+    skip = set(SKIP_IN_REPO) | {pathlib.Path(args.data_dir) / ".n8n" / "config"}
+    hits, scanned = files_containing(key, [args.data_dir, ROOT] + leftovers, skip=skip)
     print("key in clear: %d of %d files (n8n data folder, repo without .git and the holdout, "
           "cred-live-* files left in the temp folder: %d)"
           % (len(hits), scanned, len(leftovers)))

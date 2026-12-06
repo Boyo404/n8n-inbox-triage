@@ -114,6 +114,16 @@ class LiveCredentialTest(unittest.TestCase):
         self.assertIn("n8nEventLog.log", err)
         self.assertNotIn(SENTINEL_KEY, out + err)
 
+    def test_n8n_encryption_key_file_is_not_opened(self):
+        # ENTORNO.md: .n8n/config holds n8n's encryption key and is never opened. A copy of the
+        # sentinel placed there must not be found, because the file is not read at all.
+        os.makedirs(os.path.join(self.data_dir, ".n8n"))
+        with open(os.path.join(self.data_dir, ".n8n", "config"), "w", encoding="utf-8") as fh:
+            fh.write(SENTINEL_KEY)
+        code, out, err = self.call(self.args())
+        self.assertEqual(code, 0, err)
+        self.assertIn("key in clear: 0 of", out)
+
     def test_refusals_create_no_file(self):
         cases = [
             (self.args(), {"PATH": ""}, "is not set"),
