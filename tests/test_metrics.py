@@ -158,6 +158,11 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(M.surface_gaps("mock", [], 50))
         self.assertEqual(M.surface_gaps("mock", [{"body": {}}], 50), [])
 
+    def test_empty_model_log_is_a_gap_in_live_mode_too(self):
+        # live: the proxy log is the model-call surface; if it is empty the leak check read nothing
+        self.assertTrue(M.surface_gaps("live", [], 50))
+        self.assertEqual(M.surface_gaps("live", [{"body": {}}], 50), [])
+
     def test_stacktrace_is_removed(self):
         body = M.strip_stacktrace({"message": "x", "stacktrace": "at somewhere"})
         self.assertNotIn("stacktrace", body)

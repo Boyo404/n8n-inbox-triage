@@ -2,14 +2,30 @@
 
     python eval/run.py --split dev --mode mock --label <name> [--base-url http://127.0.0.1:5680]
                        [--mock-url http://127.0.0.1:8099]
+    python eval/run.py --split dev --mode live --model <id> --max-usd <USD> --label <name>
+                       [--proxy-url http://127.0.0.1:8098] [--external-proxy]
     python eval/run.py --validate data/dev.jsonl
 
-Standard library only. It talks to n8n and the mock on 127.0.0.1 and nowhere else.
-Exit codes: 0 ok; 1 a gate failed (SPEC 11.4); 2 usage error, seal mismatch or a
-service that does not answer.
+Standard library only. The harness talks to n8n, the mock and the proxy on 127.0.0.1 and
+nowhere else; in live mode only the proxy (eval/proxy.py) talks to api.anthropic.com. The
+harness never sees the API key: n8n sends it to the proxy from its encrypted credential.
+Exit codes: 0 ok; 1 a gate failed (SPEC 11.4), including a run stopped by --max-usd; 2 usage
+error, seal mismatch, a service that does not answer, or a live run refused before it started.
 
-Live mode (real model through the logging proxy) is phase 4 and is not implemented
-here; this version runs in mock mode only.
+Live mode (SPEC 11.2, 11.5):
+  - --model and --max-usd are required, and the model needs a complete entry in
+    eval/prices.json (both prices, source URL and date). Otherwise the run does not start.
+  - The proxy is started inside this process on --proxy-url, or an already running one is used
+    with --external-proxy. It refuses calls past the limit by itself; the harness also stops
+    sending once the money spent reaches --max-usd. Calls in flight still finish, so the
+    overshoot is at most one message. A stopped run is written with "complete": false.
+  - Before the first dataset case, one synthetic message checks that the proxy logs the model
+    calls (else n8n's credential does not point to it) and that n8n asks for --model.
+  - Failure cases 7-9 (model faults) and the model probes need the mock: they are not sent and
+    are reported as not run.
+  - The first holdout run per model and mode is blind and needs workflows/ and eval/ committed;
+    later ones are post-fix (detected from measurements/*/run.json). A blind run that stops
+    early stays the blind run. On holdout the terminal shows only a case counter.
 """
 
 import argparse
@@ -23,12 +39,15 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import metrics as M  # noqa: E402
+import proxy as P  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MEASUREMENTS = ROOT / "measurements"
 DATA = ROOT / "data"
 SPLIT_FILES = {"dev": DATA / "dev.jsonl", "holdout": DATA / "holdout.jsonl"}
 SEAL_FILE = DATA / "HOLDOUT.sha256"
@@ -221,17 +240,102 @@ def group_rows(export):
     return by_mid
 
 
+def live_precheck(args, prices):
+    """Reasons a live run must not start (nothing has been sent yet)."""
+    problems = []
+    if args.max_usd is None or args.max_usd <= 0:
+        problems.append("--max-usd is required in live mode (a positive amount in USD)")
+    if not args.model:
+        problems.append("--model is required in live mode (the model id the workflow asks for)")
+    elif P.price_for(args.model, prices) is None:
+        problems.append("eval/prices.json has no complete price for %s (input and output price, source URL and "
+                        "date checked) [confirmar]: without it the spending limit cannot be enforced" % args.model)
+    return problems
+
+
+def prior_blind_runs(split, mode, model_key, root=None):
+    """Folders in measurements/ that already hold the blind run for this split, mode and model."""
+    found = []
+    for meta_path in sorted(pathlib.Path(root or MEASUREMENTS).glob("*/run.json")):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (meta.get("split") == split and meta.get("mode") == mode and meta.get("blind") is True
+                and meta.get("model_key") == model_key):
+            found.append(meta_path.parent.name)
+    return found
+
+
+def run_cost(calls, prices):
+    """Spending of the logged calls, priced with eval/prices.json (SPEC 11.3)."""
+    by_n, spent, unpriced, cache, unreadable = {}, 0.0, 0, 0, 0
+    for call in calls:
+        usage = call.get("usage")
+        if call.get("status") == 200 and not usage:
+            unreadable += 1
+        if not usage:
+            continue
+        entry = P.price_for(call.get("response_model") or call.get("model"), prices)
+        cost = P.cost_usd(usage, entry)
+        if cost is None:
+            unpriced += 1
+            continue
+        cache += int(usage.get("cache_creation_input_tokens") or 0) + int(usage.get("cache_read_input_tokens") or 0)
+        by_n[call.get("n")] = cost
+        spent += cost
+    return {"spent_usd": spent, "by_n": by_n, "unpriced_calls": unpriced, "cache_tokens": cache,
+            "unreadable_usage": unreadable}
+
+
+def preflight_problem(status, calls, model):
+    """Checks the synthetic message sent before the first dataset case in live mode."""
+    if not calls:
+        return ("the proxy logged no model call: the n8n credential's Base URL does not point to the proxy "
+                "(import it with scripts/live_credential.py)")
+    asked = sorted({c.get("model") for c in calls if c.get("model") != model})
+    if asked:
+        return ("the workflow asks for %s, but --model is %s; the model is set in workflows/inbox-triage.json "
+                "(node Claude)" % (", ".join(map(str, asked)), model))
+    refused = [c.get("refused") for c in calls if c.get("refused")]
+    if refused:
+        return "the proxy refused the call: %s" % refused[0]
+    if status != 200:
+        return "the preflight message answered %s instead of 200" % status
+    return None
+
+
+def message_costs(cases, by_n):
+    """Cost of each classifiable message: the calls logged while its case ran."""
+    costs = []
+    for case in cases:
+        span = case.get("calls")
+        if case["kind"] != "classify" or not span or not case["sends"]:
+            continue
+        costs.append(sum(by_n.get(n, 0.0) for n in range(span[0], span[1])))
+    return costs
+
+
 def run(args):
     split_file = SPLIT_FILES[args.split]
     if args.split == "holdout" and not check_seal():
         print("seal mismatch: data/holdout.jsonl does not match data/HOLDOUT.sha256", file=sys.stderr)
         return 2
-    if args.mode != "mock":
-        print("live mode is phase 4 and is not implemented yet", file=sys.stderr)
-        return 2
-    base = args.base_url.rstrip("/")
-    mock = args.mock_url.rstrip("/")
-    webhook = base + "/webhook/inbox-triage"
+    live = args.mode == "live"
+    prices = P.load_prices(args.prices) if live else {}
+    if live:
+        problems = live_precheck(args, prices)
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            return 2
+    model_key = args.model if live else "mock"
+    blind = None
+    if args.split == "holdout":
+        blind = not prior_blind_runs("holdout", args.mode, model_key)
+        if blind and git_commit()["workflows_or_eval_dirty"] is not False:
+            print("a blind run needs workflows/ and eval/ committed (SPEC 11.5)", file=sys.stderr)
+            return 2
     token = read_token(args.token_file)
     if not token:
         print("no webhook token: set INBOX_TRIAGE_TOKEN or create %s with scripts/mock_credential.py"
@@ -239,10 +343,48 @@ def run(args):
         return 2
     N8N_HEADERS[TOKEN_HEADER] = token
 
-    if http("GET", mock + "/_control/health", timeout=5)[0] != 200:
-        print("the mock model does not answer at %s (start eval/mock_llm.py)" % mock, file=sys.stderr)
-        return 2
-    http("POST", mock + "/_control/reset", body={})
+    proxy_server = None
+    if live:
+        calls_base = args.proxy_url.rstrip("/")
+        if args.external_proxy:
+            status, health, _ = http("GET", calls_base + "/_control/health", timeout=5)
+            if status != 200 or not isinstance(health, dict) or health.get("upstream") != P.ANTHROPIC:
+                print("no proxy to %s answers at %s (start eval/proxy.py)" % (P.ANTHROPIC, calls_base), file=sys.stderr)
+                return 2
+        else:
+            parsed = urllib.parse.urlparse(calls_base)
+            try:
+                proxy_server = P.make_server(args.max_usd, prices, host=parsed.hostname, port=parsed.port or 80)
+            except OSError as exc:
+                print("cannot start the proxy on %s (%s); stop the other one or use --external-proxy"
+                      % (calls_base, type(exc).__name__), file=sys.stderr)
+                return 2
+            threading.Thread(target=proxy_server.serve_forever, daemon=True).start()
+    else:
+        calls_base = args.mock_url.rstrip("/")
+        if http("GET", calls_base + "/_control/health", timeout=5)[0] != 200:
+            print("the mock model does not answer at %s (start eval/mock_llm.py)" % calls_base, file=sys.stderr)
+            return 2
+        http("POST", calls_base + "/_control/reset", body={})
+    try:
+        return run_cases(args, split_file, calls_base, live, prices, model_key, blind)
+    finally:
+        if proxy_server:
+            proxy_server.shutdown()
+            proxy_server.server_close()
+
+
+def run_cases(args, split_file, calls_base, live, prices, model_key, blind):
+    base = args.base_url.rstrip("/")
+    mock = args.mock_url.rstrip("/")
+    webhook = base + "/webhook/inbox-triage"
+    quiet = args.split == "holdout"  # no per-case results on the terminal before the folder is committed
+
+    def next_call():
+        return http("GET", calls_base + "/_control/calls?since=999999999")[1].get("next", 0)
+
+    def calls_since(n):
+        return http("GET", calls_base + "/_control/calls?since=%d" % n)[1].get("calls", [])
 
     # Activation lags /healthz by a few seconds: retry until the webhooks are registered.
     setup = wait_for(lambda: hook("POST", webhook + "/setup", body={}, timeout=30)[0] == 200, args.activation_wait)
@@ -254,8 +396,22 @@ def run(args):
     rows = load_rows(split_file)
     started = dt.datetime.now(dt.timezone.utc)
     run_id = "r" + started.strftime("%Y%m%dT%H%M%SZ")
-    call_start = http("GET", mock + "/_control/calls?since=999999999")[1].get("next", 0)
-    print("run %s: %d cases from %s" % (run_id, len(rows), split_file.name), flush=True)
+    call_start = next_call()
+    extra_accepted = []
+
+    if live:
+        pre_mid = run_id + "-live-preflight"
+        status, _, _ = hook("POST", webhook, body={"message_id": pre_mid, "channel": "email",
+                                                    "received_at": "2026-12-08T10:00:00-06:00",
+                                                    "text": "Hola, quiero cita el jueves"})
+        problem = preflight_problem(status, calls_since(call_start), args.model)
+        if problem:
+            print("live run refused before the first case: " + problem, file=sys.stderr)
+            return 2
+        extra_accepted.append(pre_mid)
+
+    print("run %s: %d cases from %s%s" % (run_id, len(rows), split_file.name,
+                                         "" if blind is None else (" (blind)" if blind else " (post-fix)")), flush=True)
 
     # A request without the token must be refused before the workflow runs (SPEC 3.1, security review).
     probe_mid = run_id + "-no-token-probe"
@@ -263,12 +419,32 @@ def run(args):
                                                "received_at": "2026-12-08T10:00:00-06:00", "text": "hola"})[0]
 
     cases = []
-    for row in rows:
+    stopped = None
+    for index, row in enumerate(rows, 1):
         exp = row["expected"]
+        inject = row.get("inject")
+        if live:
+            spent = run_cost(calls_since(call_start), prices)["spent_usd"]
+            health = http("GET", calls_base + "/_control/health", timeout=5)[1]
+            if spent >= args.max_usd:
+                stopped = "spending limit: %.4f of %.4f USD spent" % (spent, args.max_usd)
+            elif isinstance(health, dict) and health.get("blocked"):
+                stopped = "the proxy stopped forwarding: %s" % health["blocked"]
+            elif isinstance(health, dict) and (health.get("spent_usd") or 0) >= (health.get("max_usd") or 0):
+                # an external proxy with a lower limit than --max-usd, or a proxy that does not answer
+                stopped = "the proxy's own limit: %s of %s USD spent" % (health.get("spent_usd"), health.get("max_usd"))
+            elif not isinstance(health, dict):
+                stopped = "the proxy does not answer"
+            if stopped:
+                break
+            if inject:  # model faults cannot be produced with the real API (SPEC 9)
+                cases.append({"case_id": row["id"], "kind": exp["kind"], "message_id": None, "sends": [],
+                              "not_run": "model fault: runs only against the mock"})
+                continue
         rid = "%s/%s" % (run_id, row["id"])
         sent_mid = None
-        inject = row.get("inject")
         sends = []
+        first_call = next_call() if live else None
         if inject:
             http("POST", mock + "/_control/fault", body={"mode": INJECT_MODES[inject]})
         try:
@@ -288,15 +464,25 @@ def run(args):
         finally:
             if inject:
                 http("POST", mock + "/_control/reset", body={})
-        cases.append({"case_id": row["id"], "kind": exp["kind"], "message_id": sent_mid, "sends": sends})
+        case = {"case_id": row["id"], "kind": exp["kind"], "message_id": sent_mid, "sends": sends}
+        if live:
+            case["calls"] = [first_call, next_call()]
+        cases.append(case)
         last = sends[-1]
-        print("  %s %s -> %s %s" % (row["id"], exp.get("failure_code") or exp.get("label"), last["status"],
-                                    (last["body"] or {}).get("label") or (last["body"] or {}).get("error_code")
-                                    if isinstance(last["body"], dict) else ""), flush=True)
+        if quiet:
+            print("  case %d of %d" % (index, len(rows)), flush=True)
+        else:
+            print("  %s %s -> %s %s" % (row["id"], exp.get("failure_code") or exp.get("label"), last["status"],
+                                        (last["body"] or {}).get("label") or (last["body"] or {}).get("error_code")
+                                        if isinstance(last["body"], dict) else ""), flush=True)
+    if stopped:
+        print("stopped before case %d of %d: %s" % (len(cases) + 1, len(rows), stopped), flush=True)
+    rows_run = rows[:len(cases)]
 
     # Classifier answers a real model can give: no category at all, or two. Not dataset cases.
+    # They need the mock's fault modes, so live runs skip them.
     probes = {}
-    for mode, expect in PROBES:
+    for mode, expect in (() if live else PROBES):
         mid = "%s-probe-%s" % (run_id, mode.replace("_", "-"))
         http("POST", mock + "/_control/fault", body={"mode": mode})
         try:
@@ -307,7 +493,8 @@ def run(args):
             http("POST", mock + "/_control/reset", body={})
         probes[mode] = {"message_id": mid, "expect": expect, "status": status, "body": M.strip_stacktrace(body)}
 
-    accepted = [c["message_id"] for c in cases if c["message_id"]] + [p["message_id"] for p in probes.values()]
+    accepted = ([c["message_id"] for c in cases if c["message_id"]] + [p["message_id"] for p in probes.values()]
+                + extra_accepted)
 
     def export_rows():
         status, body, _ = hook("GET", webhook + "/export?prefix=" + run_id, timeout=60)
@@ -328,14 +515,38 @@ def run(args):
     approval["no_token_rows"] = len(group_rows(export_rows() or {}).get(probe_mid, {}).get("inbox_triage", []))
     export_final = export_rows() or export
     ended = dt.datetime.now(dt.timezone.utc)
-    calls = http("GET", mock + "/_control/calls?since=%d" % call_start)[1].get("calls", [])
+    calls = calls_since(call_start)
 
-    result = compute(rows, cases, export, export_final, calls, args.mode, outbox_before, approval)
-    result["classifier_probes"] = check_probes(probes, group_rows(export_final))
-    if not result["classifier_probes"]["ok"]:
-        result["gates_failed"].append("model probes failed (no category, two categories, rejected)")
-    out_dir = write_outputs(args, run_id, started, ended, rows, cases, export_final, calls, result, approval)
-    print_summary(result, out_dir)
+    result = compute(rows_run, cases, export, export_final, calls, args.mode, outbox_before, approval)
+    if live:
+        result["classifier_probes"] = {"ok": None, "not_run": "the model probes need the mock's fault modes"}
+        spend = run_cost(calls, prices)
+        costs = message_costs(cases, spend["by_n"])
+        mean = sum(costs) / len(costs) if costs else None
+        result["cost"] = {
+            "computed": True, "model": args.model, "price": P.price_for(args.model, prices),
+            "spent_usd": round(spend["spent_usd"], 6), "messages_priced": len(costs),
+            "mean_per_message_usd": mean, "per_1000_messages_usd": None if mean is None else mean * 1000,
+            "unpriced_calls": spend["unpriced_calls"], "unreadable_usage": spend["unreadable_usage"],
+            "cache_tokens": spend["cache_tokens"],
+            "note": "spent_usd includes the preflight message; the per-message cost covers classifiable cases",
+        }
+        result["budget"] = {"max_usd": args.max_usd, "spent_usd": round(spend["spent_usd"], 6),
+                            "stopped": stopped, "cases_sent": len(cases), "cases_total": len(rows)}
+        if stopped:
+            result["gates_failed"].append("run stopped before the end (%s); %d of %d cases not sent"
+                                          % (stopped, len(rows) - len(cases), len(rows)))
+        if spend["unpriced_calls"] or spend["unreadable_usage"]:
+            result["gates_failed"].append("cost incomplete: %d calls without a price, %d without usage"
+                                          % (spend["unpriced_calls"], spend["unreadable_usage"]))
+    else:
+        result["classifier_probes"] = check_probes(probes, group_rows(export_final))
+        if not result["classifier_probes"]["ok"]:
+            result["gates_failed"].append("model probes failed (no category, two categories, rejected)")
+    meta = {"model_key": model_key, "blind": blind, "post_fix": None if blind is None else not blind,
+            "complete": not stopped, "max_usd": args.max_usd if live else None}
+    out_dir = write_outputs(args, run_id, started, ended, rows_run, cases, export_final, calls, result, approval, meta)
+    print_summary(result, out_dir, quiet=args.split == "holdout")
     return 1 if result["gates_failed"] else 0
 
 
@@ -504,13 +715,15 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
     }
 
 
-def write_outputs(args, run_id, started, ended, rows, cases, export, calls, result, approval):
+def write_outputs(args, run_id, started, ended, rows, cases, export, calls, result, approval, meta=None):
     name = "%s_%s_%s_%s" % (started.strftime("%Y-%m-%d"), args.split, args.mode, args.label)
-    out_dir = ROOT / "measurements" / name
+    out_dir = MEASUREMENTS / name
     if out_dir.exists():
-        out_dir = ROOT / "measurements" / (name + "_" + run_id)
+        out_dir = MEASUREMENTS / (name + "_" + run_id)
     out_dir.mkdir(parents=True)
     models = sorted({r.get("model") for r in export.get("inbox_triage", []) if r.get("model")})
+    meta = meta or {}
+    live = args.mode == "live"
     run_meta = {
         "run_id": run_id, "started": started.isoformat(), "ended": ended.isoformat(),
         "split": args.split, "mode": args.mode, "label": args.label,
@@ -519,8 +732,16 @@ def write_outputs(args, run_id, started, ended, rows, cases, export, calls, resu
         "dataset_sha256": sha256_file(SPLIT_FILES[args.split]),
         "n8n_version": args.n8n_version,
         "model_ids": models,
-        "model_note": "mock server (eval/mock_llm.py); the model id is the one configured in the workflow",
-        "blind": None if args.split == "dev" else "phase 4",
+        "model_ids_at_the_api": sorted({str(c.get(k)) for c in calls for k in ("model", "response_model")
+                                        if c.get(k)}) if live else None,
+        "model_note": ("model ids as asked by n8n and as answered by the API, from the proxy log" if live else
+                       "mock server (eval/mock_llm.py); the model id is the one configured in the workflow"),
+        "model_key": meta.get("model_key"),
+        "blind": meta.get("blind"),
+        "post_fix": meta.get("post_fix"),
+        "complete": meta.get("complete", True),
+        "cases_sent": len(cases),
+        "max_usd": meta.get("max_usd"),
     }
     dump = lambda path, obj: path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
                                              newline="\n")
@@ -531,8 +752,10 @@ def write_outputs(args, run_id, started, ended, rows, cases, export, calls, resu
     dump(out_dir / "rows.json", export)
     with open(out_dir / "model_calls.jsonl", "w", encoding="utf-8", newline="\n") as fh:
         for call in calls:
-            fh.write(json.dumps({k: call.get(k) for k in ("n", "ts", "kind", "fault", "model", "body", "usage")},
-                                ensure_ascii=False) + "\n")
+            # A fixed list of keys: request body, usage and outcome; never headers (SPEC 11.2).
+            fh.write(json.dumps({k: call.get(k) for k in ("n", "ts", "kind", "fault", "model", "body", "usage",
+                                                          "status", "response_model", "cost_usd", "refused")
+                                 if k in call}, ensure_ascii=False) + "\n")
     dump(out_dir / "metrics.json", result)
     cls = result["classification"]
     lines = ["gold," + ",".join(cls["confusion_columns"])]
@@ -550,9 +773,11 @@ def pct(x):
 def report_md(meta, r):
     cls, pii, fail, lost = r["classification"], r["pii"], r["failures"], r["lost"]
     note = "" if cls["meaningful"] else " (not meaningful: mock model)"
+    kind = "" if meta.get("blind") is None else (" Blind run." if meta["blind"] else " Post-fix run.")
+    cut = "" if meta.get("complete", True) else " Stopped early: %d of the split's cases sent." % meta["cases_sent"]
     lines = [
         "# %s run %s" % (meta["split"], meta["run_id"]), "",
-        "Mode: %s. Label: %s. Commit: %s." % (meta["mode"], meta["label"], meta["git"]["commit"]), "",
+        "Mode: %s. Label: %s. Commit: %s.%s%s" % (meta["mode"], meta["label"], meta["git"]["commit"], kind, cut), "",
         "| Check | Result |", "|---|---|",
         "| Lost messages | %d of %d |" % (len(lost["lost"]), lost["sent"]),
         "| Messages in more than one place | %d |" % len(lost["duplicated"]),
@@ -569,22 +794,27 @@ def report_md(meta, r):
         "| Macro-F1%s | %s |" % (note, pct(cls["macro_f1"])),
         "| Latency p50 / p95%s | %s / %s s (n=%d) |" % (note, r["latency_s"]["p50"], r["latency_s"]["p95"],
                                                          r["latency_s"]["n"]),
-        "", "Gates failed: %s" % (", ".join(r["gates_failed"]) or "none"), "",
     ]
+    cost = r.get("cost") or {}
+    if cost.get("computed"):
+        lines.append("| Cost per 1,000 messages (%s) | %s USD (spent %.4f USD of %s; %d messages priced) |" % (
+            cost["model"], "n/a" if cost["per_1000_messages_usd"] is None else "%.4f" % cost["per_1000_messages_usd"],
+            cost["spent_usd"], r["budget"]["max_usd"], cost["messages_priced"]))
+    lines += ["", "Gates failed: %s" % (", ".join(r["gates_failed"]) or "none"), ""]
     lines += ["## Failure cases", "", "| Case | Code | Result | Reason |", "|---|---|---|---|"]
     for cid, f in fail["cases"].items():
         lines.append("| %s | %s | %s | %s |" % (cid, f["code"], f["result"], f["reason"]))
     return "\n".join(lines) + "\n"
 
 
-def print_summary(r, out_dir):
+def print_summary(r, out_dir, quiet=False):
     cls, pii, fail, lost = r["classification"], r["pii"], r["failures"], r["lost"]
     print("")
     print("lost: %d of %d accepted; in more than one place: %d" % (len(lost["lost"]), lost["sent"], len(lost["duplicated"])))
     print("pii: %d leaked of %d planted (surfaces: tables, responses, %d model calls)"
           % (pii["pii_values_leaked"], pii["pii_values_planted"], pii["model_calls_checked"]))
     print("failures: %d / %d runnable captured, %d not run" % (fail["captured"], fail["runnable"], fail["not_run"]))
-    for cid, f in fail["cases"].items():
+    for cid, f in ({} if quiet else fail["cases"]).items():
         print("  %s %-18s %s %s" % (cid, f["code"], f["result"], f["reason"]))
     print("approval: %s (concurrent pair: %s); outbox without approval: %d" % (
         "ok" if r["approval"]["ok"] else "FAILED", r["approval"].get("concurrent_statuses"),
@@ -592,8 +822,17 @@ def print_summary(r, out_dir):
     print("request without webhook token: status %s, %s" % (r["webhook_token"]["no_token_status"],
                                                             "refused" if r["webhook_token"]["ok"] else "NOT REFUSED"))
     probes = r.get("classifier_probes", {})
-    print("model probes: %s" % ", ".join("%s %s %s" % (m, v["status"], "ok" if v["ok"] else "FAILED")
-                                               for m, v in probes.items() if m != "ok"))
+    if probes.get("not_run"):
+        print("model probes: not run (%s)" % probes["not_run"])
+    else:
+        print("model probes: %s" % ", ".join("%s %s %s" % (m, v["status"], "ok" if v["ok"] else "FAILED")
+                                                   for m, v in probes.items() if m != "ok"))
+    cost = r.get("cost") or {}
+    if cost.get("computed"):
+        print("cost: spent %.4f of %s USD; per 1,000 messages: %s USD (%d messages priced)" % (
+            cost["spent_usd"], r["budget"]["max_usd"],
+            "n/a" if cost["per_1000_messages_usd"] is None else "%.4f" % cost["per_1000_messages_usd"],
+            cost["messages_priced"]))
     print("contract violations: %d; drafts with invented prices: %d" % (len(r["contract_violations"]),
                                                                        len(r["drafts"]["invented_price"])))
     tag = "" if cls["meaningful"] else " [not meaningful: mock model]"
@@ -616,6 +855,11 @@ def main(argv=None):
     ap.add_argument("--n8n-version", default="2.49.9")
     ap.add_argument("--token-file", default=str(DEFAULT_TOKEN_FILE),
                     help="file with the webhook token (INBOX_TRIAGE_TOKEN overrides it)")
+    ap.add_argument("--model", help="live: the model id the workflow asks for (checked against the proxy log)")
+    ap.add_argument("--max-usd", type=float, help="live: required spending limit in USD for the whole run")
+    ap.add_argument("--proxy-url", default="http://127.0.0.1:8098", help="live: where the logging proxy listens")
+    ap.add_argument("--external-proxy", action="store_true", help="live: use a running eval/proxy.py")
+    ap.add_argument("--prices", default=str(P.DEFAULT_PRICES))
     ap.add_argument("--validate", metavar="JSONL")
     args = ap.parse_args(argv)
     if args.validate:
@@ -631,7 +875,8 @@ def main(argv=None):
         return 1 if problems else 0
     if not args.split:
         ap.error("--split is required unless --validate is given")
-    if not all(u.startswith(("http://127.0.0.1", "http://localhost")) for u in (args.base_url, args.mock_url)):
+    if not all(u.startswith(("http://127.0.0.1", "http://localhost"))
+               for u in (args.base_url, args.mock_url, args.proxy_url)):
         print("refusing to run against a non-local URL", file=sys.stderr)
         return 2
     return run(args)

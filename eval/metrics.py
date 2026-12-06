@@ -319,7 +319,8 @@ def invented_prices(draft):
 def surface_gaps(mode, model_calls, accepted_classifiable):
     """A leak check is only evidence if every surface was actually read."""
     gaps = []
-    if mode == "mock" and accepted_classifiable and not model_calls:
+    # mock: the mock's log; live: the proxy's log. Either way an empty log means nothing was checked.
+    if mode in ("mock", "live") and accepted_classifiable and not model_calls:
         gaps.append("no model calls were logged, so the model-call surface was not checked")
     return gaps
 
