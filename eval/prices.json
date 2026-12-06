@@ -1,9 +1,10 @@
 {
-  "note": "USD per million tokens. Each price is filled in from the official pricing page, with its URL and the date it was checked. A model whose entry has a null price, URL or date cannot run live: eval/proxy.py refuses its calls and eval/run.py refuses to start, because the spending limit could not be enforced. A dated snapshot id (<id>-YYYYMMDD) uses the entry of its alias.",
+  "note": "USD per million tokens. Each price is filled in from the official pricing page, with its URL and the date it was checked. A model whose entry has a null price, URL or date cannot run live: eval/proxy.py refuses its calls and eval/run.py refuses to start, because the spending limit could not be enforced. A dated snapshot id (<id>-YYYYMMDD) uses the entry of its alias. Prompt caching is not used, so no cache prices are listed.",
   "models": {
     "claude-haiku-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
     "claude-sonnet-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
-    "claude-haiku-5-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
-    "claude-sonnet-5-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null}
+    "claude-haiku-5-5": {"input_usd_per_mtok": 0.10, "output_usd_per_mtok": 0.50, "source_url": "https://platform.claude.com/docs/en/about-claude/pricing", "checked_on": "2026-12-06",
+                         "applies_to": "prompts of up to 100,000 tokens; the triage prompts are about 2,000 tokens (estimate, not measured)"},
+    "claude-sonnet-5-5": {"input_usd_per_mtok": 2, "output_usd_per_mtok": 10, "source_url": "https://platform.claude.com/docs/en/about-claude/pricing", "checked_on": "2026-12-06"}
   }
 }

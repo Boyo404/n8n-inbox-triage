@@ -57,14 +57,21 @@ class PrecheckTest(unittest.TestCase):
                 [problem] = R.live_precheck(args(model=model), PRICES)
                 self.assertIn("[confirmar]", problem)
 
-    def test_repo_prices_block_live_runs_until_filled_in(self):
-        # eval/prices.json has no prices yet (no source checked): a live run must not start.
+    def test_repo_prices_for_the_two_planned_models(self):
+        # The two models of the comparison (SPEC 11.5) are priced, each with its source and date;
+        # the older ids stay null and a live run with them does not start.
         prices = R.P.load_prices()
         for model in ("claude-haiku-5-5", "claude-sonnet-5-5"):
             with self.subTest(model=model):
-                self.assertIn(model, prices)
-                if R.P.price_for(model, prices) is None:
-                    self.assertTrue(R.live_precheck(args(model=model), prices))
+                entry = R.P.price_for(model, prices)
+                self.assertIsNotNone(entry)
+                self.assertTrue(entry["source_url"].startswith("https://platform.claude.com/"))
+                self.assertEqual(entry["checked_on"], "2026-12-06")
+                self.assertEqual(R.live_precheck(args(model=model), prices), [])
+        for model in ("claude-haiku-4-5", "claude-sonnet-4-5"):
+            with self.subTest(model=model):
+                self.assertIsNone(R.P.price_for(model, prices))
+                self.assertTrue(R.live_precheck(args(model=model), prices))
 
 
 class MainRefusesTest(unittest.TestCase):
@@ -82,8 +89,17 @@ class MainRefusesTest(unittest.TestCase):
         self.assertIn("--max-usd is required", err)
 
     def test_without_price(self):
-        code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "claude-haiku-5-5",
-                                   "--max-usd", "1"])
+        # A prices file of its own, with a null entry: a priced model would get past the precheck and
+        # start the proxy towards the real API.
+        tmp = tempfile.mkdtemp()
+        try:
+            path = os.path.join(tmp, "prices.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"models": {"model-null": PRICES["model-null"]}}, fh)
+            code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "model-null",
+                                       "--max-usd", "1", "--prices", path])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
         self.assertEqual(code, 2)
         self.assertIn("no complete price", err)
 
