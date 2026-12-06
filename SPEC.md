@@ -368,8 +368,8 @@ Live mode requires `--model` and `--max-usd`, and a price for the model in `eval
 1. The first holdout run per model is **blind**. The workflow is frozen at a commit, and that commit and the workflow hashes go into `run.json`. Its folder is committed before anyone looks at per-case results.
 2. After that, errors may be inspected and the workflow fixed. Later holdout runs are labeled **post-fix** automatically, because `measurements/` already holds a blind run for that model and mode.
 3. The README reports blind and post-fix numbers side by side, never only the better one.
-4. Planned comparison: a Haiku-class model against a Sonnet-class model. The exact model ids are recorded in `run.json` at run time.
-5. Model faults (failure cases 7-9) cannot run live, so the holdout also gets one **mock run** (`--mode mock --split holdout`), made at the same frozen commit as the blind live runs. It reports only the failure, lost-message, PII-leak and approval results, labeled "holdout, mock". The README gives the failure result as the union: the live run covers cases 1-6 and 10, the mock run covers 7-9. Its classification numbers are not reported.
+4. Planned comparison: `claude-haiku-5-5` against `claude-sonnet-5-5`. The model ids asked for and answered are recorded in `run.json` at run time.
+5. Model faults (failure cases 7-9) cannot run live, so the holdout also gets one **mock run** (`--mode mock --split holdout`). It is made at the same commit as the Haiku blind run (both `run.json` files record it), with node Claude asking for `claude-haiku-5-5`. The Sonnet blind run is made at a later commit; between the two, the only change to `workflows/` and `eval/` is that model id, so the one mock run stands for both. The mock run reports only the failure, lost-message, PII-leak and approval results, labeled "holdout, mock". The README gives the failure result as the union: each live run covers cases 1-6 and 10, the mock run covers 7-9. Its classification numbers are not reported.
 
 ### 11.6 CI
 
