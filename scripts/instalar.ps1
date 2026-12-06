@@ -5,7 +5,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\instalar.ps1 -Credential <path>\cred-mock.json
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\instalar.ps1 -DataDir <empty folder> -Credential <file>
 #
-# Without -Credential no credential is imported (for live runs, create it in the editor).
+# Without -Credential no credential is imported. For live runs, import the Anthropic credential first
+# with scripts\live_credential.py: the main workflow cannot be published without it.
 # After this, start n8n with arrancar.ps1 and call POST /webhook/inbox-triage/setup once
 # (eval/run.py does it) to create the data tables.
 param(

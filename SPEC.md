@@ -310,8 +310,11 @@ Mexican phone numbers follow a project convention (see §12).
 
 ```
 python eval/run.py --split dev|holdout --mode mock|live --label <name> [--base-url http://127.0.0.1:5680] [--mock-url http://127.0.0.1:8099]
+python eval/run.py --split dev|holdout --mode live --model <id> --max-usd <USD> --label <name> [--proxy-url http://127.0.0.1:8098] [--external-proxy]
 python eval/run.py --validate data/dev.jsonl      # schema, quotas, substrings, reserved domains; no network
 ```
+
+Live mode requires `--model` and `--max-usd`, and a price for the model in `eval/prices.json` with its source and date; without them it exits with code 2 before sending anything. A run stopped by the limit is written with `"complete": false` and fails a gate. A blind run that stops early stays the blind run for that model.
 
 - Sends cases **one at a time**, in file order, with `message_id` rewritten to `<run_id>-<original>` and `X-Request-Id: <run_id>/<case id>`. `run_id` is a UTC timestamp, so runs never collide in the tables.
 - For `raw_body` cases it sends the string as-is with `Content-Type: application/json`. For `send_times: 2` it sends twice in a row.
@@ -396,3 +399,4 @@ CI never reads the holdout contents beyond `--validate`, which does not print ro
 - Changed: the draft paragraph comes from a Basic LLM Chain node (§1 listed no node for it).
 - Added: a second custom pattern, `PHONE_LOCAL`, for US/Canada numbers without area code; `MX_PHONE` also covers numbers dictated in pairs (§6.1).
 - The mock is `eval/mock_llm.py` (§11.2 said `mock_model.py`).
+- Added (2026-12-06): live mode needs `--model` and a mandatory spending limit `--max-usd` (§11.1). The proxy refuses calls for a model without a price, and calls past the limit.

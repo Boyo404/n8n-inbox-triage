@@ -4,7 +4,7 @@
 
 The contract is [`SPEC.md`](SPEC.md). The labeled data and its rules are in [`data/`](data/LABELING_GUIDE.md). Every number below comes from a raw file in [`measurements/`](measurements/).
 
-Status: the workflows run end to end against a **mock model** on 127.0.0.1. No real model has been called yet, so there are no accuracy numbers worth reading. The held-out set is sealed (`data/HOLDOUT.sha256`) and has not been run.
+Status: the workflows run end to end against a **mock model** on 127.0.0.1. Live mode (a real model through a logging proxy, with a spending limit) is built and was checked against the mock, but no real model has been called yet, so there are no accuracy numbers worth reading. The held-out set is sealed (`data/HOLDOUT.sha256`) and has not been run.
 
 ## What the workflow does
 
@@ -67,8 +67,22 @@ python eval/run.py --split dev --mode mock --label local      # sends the 60 dev
 
 `arrancar.ps1 -N8nArgs` only runs `start`, `import:workflow`, `import:credentials`, `publish:workflow`, `unpublish:workflow`, `list:workflow` and `export:workflow`, never with `--decrypted`. This is a guard rail against mistakes, not a security boundary.
 
+## Live runs (real model)
+
+Not run yet against the real API. A live run sends the cases to Claude through a logging proxy, `eval/proxy.py`, on 127.0.0.1. The proxy forwards each call to `https://api.anthropic.com` and keeps the request body, the `usage` block and the cost; it never keeps a header, so the API key passes through without being written down. The n8n credential's Base URL points to the proxy, so with the proxy stopped n8n cannot reach the API at all.
+
 ```
+# n8n stopped; ANTHROPIC_API_KEY set at user scope (a new shell sees it)
+python scripts/live_credential.py                 # imports the key into n8n, Base URL http://127.0.0.1:8098
+powershell -ExecutionPolicy Bypass -File arrancar.ps1
+python eval/run.py --split dev --mode live --model <model id> --max-usd <USD> --label <name>
 ```
+
+- `live_credential.py` writes the credential to a temporary file in the user's temp folder, readable only by the current user, imports it with `arrancar.ps1 -N8nArgs import:credentials` and deletes it in a `finally`. Then it searches the n8n data folder and the repo for the key in clear and fails on any hit. On a fresh data folder, run it before `scripts/instalar.ps1`, which cannot publish the main workflow without this credential. `arrancar.ps1` removes `ANTHROPIC_API_KEY` from n8n's environment; n8n reads the key only from its encrypted credential.
+- `--model` must be the model the workflow asks for (node Claude in `workflows/inbox-triage.json`); a synthetic message sent before the first case checks it, and also checks that the proxy logs the calls.
+- `--max-usd` is required. The model needs a price in `eval/prices.json` with its source URL and date; without it the run does not start. The proxy refuses calls past the limit and the harness stops sending, so the overshoot is at most one message. A stopped run is written with `"complete": false`.
+- The model-fault cases (timeout, unavailable, bad output) and the model probes need the mock, so a live run reports them as not run. The holdout's mock run covers them (SPEC section 11.5).
+- The first holdout run per model is blind and needs `workflows/` and `eval/` committed. Later runs are labeled post-fix. On holdout the terminal shows only a case counter.
 
 Unit tests and the leak scan:
 

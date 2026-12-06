@@ -11,7 +11,8 @@ Two credentials go into the JSON, which is git-ignored by name (cred*.json) and 
     .n8n-data/webhook-token.txt, which git ignores. eval/run.py reads the same file. The token is
     never printed.
   - "Anthropic (inbox triage)": a placeholder key and the mock's base URL on 127.0.0.1. Left out
-    with --webhook-only; a real key is created in the n8n editor, never written to a file.
+    with --webhook-only. The real key is imported by scripts/live_credential.py, which reads it
+    from ANTHROPIC_API_KEY and deletes its temporary file; it is never written into the repo.
 """
 
 import argparse
