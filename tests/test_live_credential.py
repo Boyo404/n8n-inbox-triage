@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -100,6 +101,61 @@ class LiveCredentialTest(unittest.TestCase):
         code, out, err = self.call(self.args(), runner=lambda cmd, env: (1, "error"))
         self.assertEqual(code, 1)
         self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_a_file_that_cannot_be_deleted_is_reported_and_the_next_run_deletes_it(self):
+        with mock.patch.object(L.pathlib.Path, "unlink", side_effect=PermissionError("in use")):
+            code, out, err = self.call(self.args())  # must not raise
+        self.assertEqual(code, 1)
+        self.assertIn("could not be deleted", err)
+        self.assertNotIn("Traceback", out + err)
+        self.assertNotIn(SENTINEL_KEY, out + err)
+        [left] = os.listdir(self.temp_dir)
+        self.assertTrue(left.startswith("cred-live-"))
+        code, out, err = self.call(self.args())
+        self.assertEqual(code, 0, err)
+        self.assertIn("left by an earlier run: 1 deleted, 0 could not be deleted", out)
+        self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_the_warning_is_shown_when_the_import_raises_too(self):
+        def boom(cmd, env):
+            raise RuntimeError("import crashed")
+        err = io.StringIO()
+        with mock.patch.object(L.pathlib.Path, "unlink", side_effect=PermissionError("in use")):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                with self.assertRaises(RuntimeError):
+                    L.main(self.args(), environ=self.env, runner=boom, scopes=lambda name: [])
+        self.assertIn("could not be deleted", err.getvalue())
+
+    @unittest.skipUnless(os.name == "nt", "Windows refuses to delete a file that is open")
+    def test_a_file_held_open_by_another_handle(self):
+        held = []
+
+        def holding_runner(cmd, env):
+            held.append(open(cred_path_from(cmd), encoding="utf-8"))
+            return 0, "Successfully imported 1 credential."
+        try:
+            code, out, err = self.call(self.args(), runner=holding_runner)
+        finally:
+            for fh in held:
+                fh.close()
+        self.assertEqual(code, 1)
+        self.assertIn("could not be deleted", err)
+        code, out, err = self.call(self.args())
+        self.assertEqual(code, 0, err)
+        self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_leftovers_that_still_cannot_be_deleted_fail_the_scan(self):
+        left = os.path.join(self.temp_dir, "cred-live-old.json")
+        with open(left, "w", encoding="utf-8") as fh:
+            fh.write(SENTINEL_KEY)
+        real_remove = L.remove_file
+        with mock.patch.object(L, "remove_file", side_effect=lambda p: False if p.name == "cred-live-old.json"
+                               else real_remove(p)):
+            code, out, err = self.call(self.args())
+        self.assertEqual(code, 1)
+        self.assertIn("0 deleted, 1 could not be deleted", out)
+        self.assertIn("key in clear: 1 of", out)
+        self.assertNotIn(SENTINEL_KEY, out + err)
 
     def test_n8n_output_is_redacted(self):
         code, out, err = self.call(self.args(), runner=lambda cmd, env: (1, "bad input near %s" % SENTINEL_KEY))

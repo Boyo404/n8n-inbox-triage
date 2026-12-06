@@ -15,7 +15,8 @@ eval/proxy.py never see it. What it does:
   3. imports it with `arrancar.ps1 -N8nArgs import:credentials` (already on its allow list). The
      command line carries only the file path; the child process does not inherit ANTHROPIC_API_KEY.
      n8n encrypts the data with its own key when it imports it;
-  4. deletes the file in a `finally`, and fails if it is still there;
+  4. deletes the file in a `finally`, and fails if it is still there. Any cred-live-* file that an
+     earlier run could not delete is deleted at the start of the next run;
   5. searches, byte by byte, for the key in clear (UTF-8 and UTF-16) in the n8n data folder, the
      repo (except .git, the sealed data/holdout.jsonl and n8n's .n8n/config, which holds its
      encryption key and is never opened) and any cred-live-* file left in the temp
@@ -124,6 +125,29 @@ def run_import(cmd, env):
     return res.returncode, (res.stdout or "") + (res.stderr or "")
 
 
+def remove_file(path):
+    """Deletes a file; True if it is gone. Never raises, so a failure cannot hide the warning."""
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return not path.exists()
+
+
+def remove_leftovers(temp_dir):
+    """Deletes the cred-live-* files an earlier run could not delete. (deleted, still there)."""
+    deleted = left = 0
+    for path in sorted(temp_dir.glob("cred-live-*")):
+        if path.is_file():
+            if remove_file(path):
+                deleted += 1
+            else:
+                left += 1
+    return deleted, left
+
+
 def redact(text, key):
     return text.replace(key, "***") if key else text
 
@@ -190,9 +214,13 @@ def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
         print("refusing: the temporary file must be outside the repo", file=sys.stderr)
         return 2
 
+    deleted, left = remove_leftovers(temp_dir)
+    if deleted or left:
+        print("cred-live-* files left by an earlier run: %d deleted, %d could not be deleted" % (deleted, left))
+
     fd, name = tempfile.mkstemp(prefix="cred-live-", suffix=".json", dir=str(temp_dir))
     path = pathlib.Path(name)
-    code, output = 1, ""
+    code, output, gone = 1, "", False
     try:
         acl = restrict_to_user(path)
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
@@ -204,12 +232,11 @@ def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
     finally:
         if fd is not None:
             os.close(fd)
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
-    if path.exists():
-        print("the temporary file could not be deleted: %s" % path, file=sys.stderr)
+        gone = remove_file(path)
+        if not gone:  # printed here so that it also shows when the import raised
+            print("the temporary file could not be deleted: %s. It holds the key in clear: delete it by "
+                  "hand; the next run of this script tries again." % path, file=sys.stderr, flush=True)
+    if not gone:
         return 1
     print(redact(output, key).strip())
     print("temporary file deleted: %s" % (not path.exists()))
