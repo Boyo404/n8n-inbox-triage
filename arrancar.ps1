@@ -1,5 +1,5 @@
 # arrancar.ps1 - arranca la n8n instalada (2.49.9) con datos propios de este proyecto.
-# Nunca usa ~\.n8n ni herramientas\stack-ia\n8n-ecosystem.config.js.
+# Nunca usa ~\.n8n (la carpeta por defecto de n8n).
 # Uso:   powershell -NoProfile -ExecutionPolicy Bypass -File .\arrancar.ps1
 # Abrir: http://127.0.0.1:5680   (detener: Ctrl+C en esta ventana)
 # -DataDir permite otra carpeta de datos (pruebas desechables).
@@ -15,16 +15,16 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Barandal (no frontera): solo los comandos de n8n que usa el proyecto, nunca --decrypted,
-# y nunca la carpeta vieja ~\.n8n. Quien corre el script tambien puede llamar a n8n.cmd directo.
+# y nunca ~\.n8n. Quien corre el script tambien puede llamar a n8n.cmd directo.
 # n8n guarda sus datos en <DataDir>\.n8n: con -DataDir igual a la carpeta personal usaria ~\.n8n,
-# la instalacion vieja (clave expuesta). Se rechazan la carpeta personal y ~\.n8n. Va primero, antes
-# de crear nada.
+# la carpeta por defecto, que este proyecto no toca. Se rechazan la carpeta personal y ~\.n8n.
+# Va primero, antes de crear nada.
 # Ruta resuelta como la ve PowerShell (Set-Location no cambia el directorio de .NET).
 $normal = { param($p) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p).TrimEnd('\', '/') }
 $inicio = & $normal $HOME
 $datos = & $normal $DataDir
 if ($datos -ieq $inicio -or $datos -ieq (& $normal (Join-Path $HOME '.n8n'))) {
-    Write-Output "arrancar.ps1: -DataDir no puede ser la carpeta personal ni ~\.n8n (n8n usaria ~\.n8n, la instalacion vieja)."
+    Write-Output "arrancar.ps1: -DataDir no puede ser la carpeta personal ni ~\.n8n (n8n usaria ~\.n8n, la carpeta por defecto)."
     exit 2
 }
 $permitidos = @('start', 'import:workflow', 'import:credentials', 'publish:workflow',
