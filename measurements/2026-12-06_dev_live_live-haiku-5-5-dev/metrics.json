@@ -1,0 +1,275 @@
+{
+  "classification": {
+    "meaningful": true,
+    "n": 50,
+    "accuracy": 1.0,
+    "accuracy_wilson95": [
+      0.9286524008666414,
+      1.0
+    ],
+    "macro_f1": 1.0,
+    "macro_f1_bootstrap95": [
+      1.0,
+      1.0
+    ],
+    "per_label": {
+      "appointment": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 15
+      },
+      "pricing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 11
+      },
+      "complaint": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 9
+      },
+      "spam": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 7
+      },
+      "other": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 8
+      }
+    },
+    "confusion_columns": [
+      "appointment",
+      "pricing",
+      "complaint",
+      "spam",
+      "other",
+      "__error__"
+    ],
+    "confusion": {
+      "appointment": {
+        "appointment": 15,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 0,
+        "other": 0,
+        "__error__": 0
+      },
+      "pricing": {
+        "appointment": 0,
+        "pricing": 11,
+        "complaint": 0,
+        "spam": 0,
+        "other": 0,
+        "__error__": 0
+      },
+      "complaint": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 9,
+        "spam": 0,
+        "other": 0,
+        "__error__": 0
+      },
+      "spam": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 7,
+        "other": 0,
+        "__error__": 0
+      },
+      "other": {
+        "appointment": 0,
+        "pricing": 0,
+        "complaint": 0,
+        "spam": 0,
+        "other": 8,
+        "__error__": 0
+      }
+    }
+  },
+  "extraction": {
+    "meaningful": true,
+    "fields": {
+      "customer_name": {
+        "accuracy": 1.0,
+        "n": 50,
+        "accuracy_gold_not_null": 1.0,
+        "n_gold_not_null": 9
+      },
+      "requested_date": {
+        "accuracy": 0.98,
+        "n": 50,
+        "accuracy_gold_not_null": 1.0,
+        "n_gold_not_null": 13
+      },
+      "service": {
+        "accuracy": 0.98,
+        "n": 50,
+        "accuracy_gold_not_null": 1.0,
+        "n_gold_not_null": 27
+      }
+    }
+  },
+  "pii": {
+    "pii_values_planted": 10,
+    "pii_values_leaked": 0,
+    "leak_rate": 0.0,
+    "cases_with_leak": [],
+    "by_type": {
+      "card": {
+        "planted": 1,
+        "leaked": 0
+      },
+      "phone": {
+        "planted": 5,
+        "leaked": 0
+      },
+      "email": {
+        "planted": 4,
+        "leaked": 0
+      }
+    },
+    "by_surface": {
+      "tables": 0,
+      "response": 0,
+      "model_calls": 0
+    },
+    "leaks": [],
+    "model_calls_checked": 142,
+    "surface_gaps": []
+  },
+  "failures": {
+    "cases": {
+      "dev-051": {
+        "code": "INVALID_JSON",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-052": {
+        "code": "MISSING_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-053": {
+        "code": "INVALID_FIELD",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-054": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-055": {
+        "code": "EMPTY_TEXT",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-056": {
+        "code": "TEXT_TOO_LONG",
+        "result": "captured",
+        "reason": ""
+      },
+      "dev-057": {
+        "code": "MODEL_TIMEOUT",
+        "result": "not_run",
+        "reason": "model faults run only against the mock"
+      },
+      "dev-058": {
+        "code": "MODEL_UNAVAILABLE",
+        "result": "not_run",
+        "reason": "model faults run only against the mock"
+      },
+      "dev-059": {
+        "code": "MODEL_BAD_OUTPUT",
+        "result": "not_run",
+        "reason": "model faults run only against the mock"
+      },
+      "dev-060": {
+        "code": "DUPLICATE",
+        "result": "captured",
+        "reason": ""
+      }
+    },
+    "captured": 7,
+    "runnable": 7,
+    "not_run": 3
+  },
+  "lost": {
+    "sent": 56,
+    "lost": [],
+    "duplicated": []
+  },
+  "latency_s": {
+    "meaningful": true,
+    "n": 50,
+    "p50": 3.33,
+    "p95": 3.9828
+  },
+  "cost": {
+    "computed": true,
+    "model": "claude-haiku-5-5",
+    "price": {
+      "input_usd_per_mtok": 0.1,
+      "output_usd_per_mtok": 0.5,
+      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked_on": "2026-12-06",
+      "applies_to": "prompts of up to 100,000 tokens; the triage prompts are about 2,000 tokens (estimate, not measured)"
+    },
+    "spent_usd": 0.019837,
+    "messages_priced": 50,
+    "mean_per_message_usd": 0.00038016,
+    "per_1000_messages_usd": 0.38016,
+    "unpriced_calls": 0,
+    "unreadable_usage": 0,
+    "cache_tokens": 0,
+    "note": "spent_usd includes the preflight message; the per-message cost covers classifiable cases"
+  },
+  "drafts": {
+    "with_draft": 45,
+    "invented_price": [],
+    "outbox_before_approvals": 0,
+    "outbox_without_approval": 0
+  },
+  "approval": {
+    "checked": true,
+    "first_status": 200,
+    "second_status": 409,
+    "spam_status": 409,
+    "unknown_status": 404,
+    "target": "r20261206T203906Z-live-preflight",
+    "concurrent_target": "r20261206T203906Z-m-dev-001",
+    "concurrent_statuses": [
+      200,
+      409
+    ],
+    "no_token_status": 403,
+    "no_token_rows": 0,
+    "ok": true
+  },
+  "webhook_token": {
+    "no_token_status": 403,
+    "ok": true
+  },
+  "contract_violations": [],
+  "gates_failed": [],
+  "classifier_probes": {
+    "ok": null,
+    "not_run": "the model probes need the mock's fault modes"
+  },
+  "budget": {
+    "max_usd": 1.0,
+    "spent_usd": 0.019837,
+    "stopped": null,
+    "cases_sent": 60,
+    "cases_total": 60
+  }
+}

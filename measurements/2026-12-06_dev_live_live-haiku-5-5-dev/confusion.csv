@@ -1,0 +1,6 @@
+gold,appointment,pricing,complaint,spam,other,__error__
+appointment,15,0,0,0,0,0
+pricing,0,11,0,0,0,0
+complaint,0,0,9,0,0,0
+spam,0,0,0,7,0,0
+other,0,0,0,0,8,0
