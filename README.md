@@ -210,7 +210,7 @@ SPEC.md is now version 1.1, and its §13 lists the changes to the design. The la
 - **The holdout mock run is at a later commit than the blind run** (`645a59e`, not `ed9ae8f`). SPEC section 11.5 asks for the same commit. The only commit between them adds the blind run's measurement folder; `workflows/` and `eval/` are identical, and both `run.json` files record the same workflow hashes.
 - The mock file is `eval/mock_llm.py` (SPEC section 11.2 calls it `mock_model.py`).
 - **Who wrote the dataset.** SPEC section 10.1 says the dataset is written by someone who has only the guide. It was: a separate Claude session given only the guide wrote it, but that session is on the same side as the builder, not an outside person.
-- **No CI yet.** SPEC sections 1 and 11.6 describe a GitHub Actions job on the `n8nio/n8n:2.49.9` image. This repository has no such job, and the image has not been pulled (SPEC section 12). Every run here was made by hand on Windows.
+- **CI runs the unit tests, not the workflows.** SPEC sections 1 and 11.6 describe a GitHub Actions job on the `n8nio/n8n:2.49.9` image that runs the harness against the mock. This repository has no such job, and the image has not been pulled (SPEC section 12). [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the unit tests and the leak scan on Ubuntu and Windows with Python 3.10 and 3.12; it never starts n8n. Every harness run here was made by hand on Windows.
 
 ## How this was built
 

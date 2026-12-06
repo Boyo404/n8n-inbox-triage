@@ -1,0 +1,34 @@
+# Unit tests and the leak scan. It does not start n8n: the job with the n8nio/n8n image that
+# SPEC section 11.6 describes does not exist yet.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # On a pull request, the PR's own commit, not the merge commit GitHub creates: the leak
+          # scan checks the author and committer of every commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -I -m unittest discover -s tests
+      - name: Leak scan (no private term list here)
+        run: python -I scripts/check_leaks.py
