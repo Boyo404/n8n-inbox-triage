@@ -324,9 +324,10 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows, SO_REUSEADDR lets two sockets share a port, so another process could take n8n's
-    # calls (and the key). The proxy never shares its port: no SO_REUSEADDR, and on Windows
-    # SO_EXCLUSIVEADDRUSE, so nobody can bind it while it runs. A busy port is an OSError.
-    allow_reuse_address = False
+    # calls (and the key). There the proxy never shares its port: no SO_REUSEADDR, and
+    # SO_EXCLUSIVEADDRUSE, so nobody can bind it while it runs. A busy port is an OSError. On
+    # POSIX SO_REUSEADDR only allows a rebind during TIME_WAIT, so it stays on (quick reruns).
+    allow_reuse_address = os.name != "nt"
     allow_reuse_port = False
 
     def server_bind(self):
