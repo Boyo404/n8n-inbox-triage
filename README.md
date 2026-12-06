@@ -1,10 +1,10 @@
 # n8n-inbox-triage
 
-**Work in progress.** A self-hosted n8n workflow that triages the inbox of a fictional beauty salon, Estudio Nébula: it masks contact and payment data, classifies each message, extracts three fields, stores one row, raises an alert for complaints and prepares a reply draft that a person must approve. Nothing is sent.
+A self-hosted n8n workflow that triages the inbox of a fictional beauty salon, Estudio Nébula: it masks contact and payment data, classifies each message, extracts three fields, stores one row, raises an alert for complaints and prepares a reply draft that a person must approve. Nothing is sent.
 
 The contract is [`SPEC.md`](SPEC.md). The labeled data and its rules are in [`data/`](data/LABELING_GUIDE.md). Every number below comes from a raw file in [`measurements/`](measurements/).
 
-Status: the workflows run end to end against a **mock model** on 127.0.0.1. Live mode (a real model through a logging proxy, with a spending limit) is built and was checked against the mock, but no real model has been called yet, so there are no accuracy numbers worth reading. The held-out set is sealed (`data/HOLDOUT.sha256`) and has not been run.
+Status: the workflows run end to end on n8n 2.49.9 on 127.0.0.1. The sealed held-out set (`data/HOLDOUT.sha256`) was run once, blind, against `claude-haiku-5-5`, and once against the mock model for the failure cases a real model cannot be made to produce. The results and their limits are under [Results](#results). It has not been tried on a real inbox.
 
 ## What the workflow does
 
@@ -20,7 +20,7 @@ All four webhooks require the header `X-Inbox-Token` (n8n Header Auth; the secre
 6. **Draft** (Basic LLM Chain): one model paragraph inside a fixed template in the message's language. A code check drops the paragraph if it names a price not on the list, confirms a booking, or offers compensation on a complaint.
 7. **Store** one `inbox_triage` row; complaints also write one `alerts` row. Drafts stay `pending_approval`.
 
-`POST /webhook/inbox-triage/approve` with `message_id`, `decision`, `approver` and an optional `edited_reply` is the human step. Only a pending draft can be decided (409 otherwise, 404 if unknown). The decision is a conditional update that only matches a pending row and stamps it with the execution id, so two approvals that arrive at the same moment give one 200, one 409 and one `outbox` row (the harness checks it; in ten races of three simultaneous calls, every race gave exactly one outbox row). Approval writes the single `outbox` row; nothing leaves the machine.
+`POST /webhook/inbox-triage/approve` with `message_id`, `decision`, `approver` and an optional `edited_reply` is the human step. Only a pending draft can be decided (409 otherwise, 404 if unknown). The decision is a conditional update that only matches a pending row and stamps it with the execution id, so two approvals that arrive at the same moment give one 200, one 409 and one `outbox` row (every harness run sends two approvals for the same draft at once and checks this). Approval writes the single `outbox` row; nothing leaves the machine.
 
 | File | Purpose |
 |---|---|
@@ -69,7 +69,7 @@ python eval/run.py --split dev --mode mock --label local      # sends the 60 dev
 
 ## Live runs (real model)
 
-Not run yet against the real API. A live run sends the cases to Claude through a logging proxy, `eval/proxy.py`, on 127.0.0.1. The proxy forwards each call to `https://api.anthropic.com` and keeps the request body, the `usage` block and the cost; it never keeps a header, so the API key passes through without being written down. The n8n credential's Base URL points to the proxy, so with the proxy stopped n8n cannot reach the API at all.
+The live numbers under Results come from this mode. A live run sends the cases to Claude through a logging proxy, `eval/proxy.py`, on 127.0.0.1. The proxy forwards each call to `https://api.anthropic.com` and keeps the request body, the `usage` block and the cost; it never keeps a header, so the API key passes through without being written down. The n8n credential's Base URL points to the proxy, so with the proxy stopped n8n cannot reach the API at all.
 
 ```
 # n8n stopped, in PowerShell or Windows Terminal
@@ -108,11 +108,11 @@ python -m unittest discover -s tests -v
 python scripts/check_leaks.py
 ```
 
-The pre-push hook in `scripts/hooks/` runs the leak scan over the files git tracks or does not ignore (what `.gitignore` or `.git/info/exclude` keep out is not scanned) and over the whole history, and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`, which stays sealed until the blind run.
+The pre-push hook in `scripts/hooks/` runs the leak scan over the files git tracks or does not ignore (what `.gitignore` or `.git/info/exclude` keep out is not scanned) and over the whole history, and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`; `eval/run.py` checks it against its seal before every holdout run.
 
 ## Before real data
 
-None of this is needed for the mock runs, and all of it is needed before a real key or a real message:
+None of this was needed for the runs under Results, which used only synthetic messages, and all of it is needed before a real customer message:
 
 - **Execution history.** n8n stores every execution's data, including the raw webhook body before masking and the request headers, in its local database. The headers include `X-Inbox-Token` in clear text, so anyone who can read the execution history or the database can call the webhooks. The main workflow keeps manual executions (`saveManualExecutions: true`) to make debugging in the editor easier. For real data, stop saving successful executions (`EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, `EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false`), and prune the rest (`EXECUTIONS_DATA_PRUNE=true` with a short `EXECUTIONS_DATA_MAX_AGE`, in hours). These variable names come from n8n's configuration package; their effect has not been tested here.
 - **Harness-only endpoints.** `export` and `setup` exist for the harness. Unpublish them (`unpublish:workflow`) outside harness runs.
@@ -122,11 +122,54 @@ None of this is needed for the mock runs, and all of it is needed before a real 
 
 `eval/mock_llm.py` imitates the Anthropic Messages API on 127.0.0.1. It logs every request body (never headers), and the harness switches it into three faults per case: `timeout` (holds the call), `unavailable` (529) and `bad_output` (text that is not JSON).
 
-In normal mode it answers with simple keyword rules. They never open the dataset when they run. They were written from the business description in the labeling guide after seeing the first five labeled development rows; two keywords that came from one of those rows were then removed, and no rule was tuned on run results. They exist so that the pipeline, the masking, the approval step and the error paths can be tested end to end. **Its classification and extraction scores say nothing about Claude** and are marked "not meaningful" in every report. Real numbers come from the live run (planned: a Haiku-class and a Sonnet-class model on the sealed held-out set, blind first).
+In normal mode it answers with simple keyword rules. They never open the dataset when they run. They were written from the business description in the labeling guide after seeing the first five labeled development rows; two keywords that came from one of those rows were then removed, and no rule was tuned on run results. They exist so that the pipeline, the masking, the approval step and the error paths can be tested end to end. **Its classification and extraction scores say nothing about Claude** and are marked "not meaningful" in every report. The numbers about Claude come from the live runs under Results.
 
-## Results so far
+## Results
 
-The 60 development cases against the mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-phones/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
+All runs below used n8n 2.49.9 on 127.0.0.1, with node Claude asking for `claude-haiku-5-5`. Every number comes from the `report.md` or `metrics.json` of the folder named next to it.
+
+### Held-out set, blind run
+
+The held-out set has 140 messages: 130 to classify, 20 of them with planted fake contact or payment data, and the 10 failure cases of SPEC section 9. Its SHA-256 was committed with the dataset, before any workflow file existed, and `eval/run.py` checks it before every holdout run. The live run is the first and only run of a real model on this set. Its folder was committed before any per-case result was opened, and nothing was changed after it, so there is no post-fix run to show beside it.
+
+A real model cannot be made to time out, return 529 or answer in broken JSON on demand, so failure cases 7 to 9 run only against the mock. The same set was therefore also run against the mock model. As SPEC section 11.5 says, only its failure, lost-message, leak and approval results are reported, not its classification numbers.
+
+- Live: `measurements/2026-12-06_holdout_live_blind-haiku-5-5/`, commit `ed9ae8f`.
+- Mock: `measurements/2026-12-06_holdout_mock_holdout-mock/`, commit `645a59e`. That commit only adds the live run's folder; the files in `workflows/` and `eval/` are the same.
+
+| Check | Live, `claude-haiku-5-5` | Mock |
+|---|---|---|
+| Accepted messages that ended nowhere (lost) | 0 of 136 | 0 of 139 |
+| Messages in more than one place | 0 | 0 |
+| Planted values that leaked (14 phones, 11 emails, 3 cards) into tables, responses or model request bodies | 0 of 28, 360 model calls checked | 0 of 28, 386 model calls checked |
+| Failure cases captured as SPEC section 9 says | 7 of 7 runnable (cases 1-6 and 10); 3 not run | 10 of 10 |
+| Two approvals of one draft sent at the same moment | one 200, one 409, one `outbox` row | same |
+| Outbox rows without approval | 0 | 0 |
+| Request without the webhook token | 403, no row | same |
+| Contract violations in responses | 0 | 0 |
+| Classification accuracy, 130 messages | 100.0% (95% Wilson interval 97.1%-100.0%) | not reported |
+| Macro-F1 over the five labels | 100.0% | not reported |
+| Extraction exact match, `customer_name` | 100.0% of 130; 36 of 36 where a name is expected | not reported |
+| Extraction exact match, `requested_date` | 98.5% of 130; 32 of 32 where a date is expected | not reported |
+| Extraction exact match, `service` | 99.2% of 130; 70 of 71 where a service is expected | not reported |
+| Cost per 1,000 messages | 0.39 USD | not applicable |
+| Latency per message, p50 / p95 (n=130) | 3.36 s / 4.80 s | not reported |
+
+How to read it:
+- **Failure cases, as the union of both runs.** All ten failure codes were captured. Cases 1 to 6 and 10 (invalid JSON, missing or invalid field, empty text twice, text too long, duplicate) were captured in both runs. Cases 7 to 9 (model timeout, model unavailable, bad model output) were captured in the mock run only. That makes 10 of 10 distinct cases, not 17.
+- **Lost messages.** The two counts differ because the live run did not send cases 7 to 9, and neither run counts case 1, which is invalid JSON with no message id; n8n rejects it with a 422 before the workflow.
+- **Accuracy.** The bootstrap interval for macro-F1 in `metrics.json` is 100%-100%, because resampling a set with no errors cannot produce one. It says nothing about uncertainty; the Wilson interval does.
+- **Extraction.** The two date errors are dates filled in where the label says there is none. The service error is one message where a service was expected.
+- **Cost** is computed from the `usage` block the API returned for each call, at 0.10 USD per million input tokens and 0.50 USD per million output tokens (Anthropic's pricing page, checked on 2026-12-06; `eval/prices.json`). The whole run spent 0.052 USD of a 3 USD limit, including one check message sent before the first case.
+- **Latency** is wall time measured by the harness, one message at a time, on the same machine as n8n, through n8n and the local logging proxy. It includes every model call for the message.
+
+### Development set
+
+The 60 development cases were used while the workflow was built, so they show that it works, not how well it generalizes.
+
+Live, `claude-haiku-5-5` (`measurements/2026-12-06_dev_live_live-haiku-5-5-dev/`, commit `128922e`): 50 of 50 classified correctly (95% Wilson interval 92.9%-100.0%), 0 of 56 accepted messages lost, 0 of 10 planted values leaked with 142 model calls checked, 7 of 7 runnable failure cases captured (3 not run), 0.38 USD per 1,000 messages, latency p50 / p95 of 3.33 s / 3.98 s.
+
+Mock model, from a fresh n8n 2.49.9 instance (`measurements/2026-12-05_dev_mock_mock-2-49-9-phones/`). It tests the plumbing, not the model. The same run on 2.18.5, before the upgrade, is in `measurements/2026-12-05_dev_mock_mock-auth/`.
 
 | Check | 2.49.9 | 2.18.5 |
 |---|---|---|
@@ -140,9 +183,16 @@ The 60 development cases against the mock model, from a fresh n8n 2.49.9 instanc
 | Double approval, sequential and simultaneous | one outbox row and a 409 | same |
 | Contract violations in responses | 0 | 0 |
 
-The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 83 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). Classification and extraction scores are in `metrics.json` but are not meaningful: they measure the mock's keyword rules, not Claude.
+The 60th dev case is invalid JSON, rejected by n8n before the workflow. On 2.49.9 the timeout case and the unavailable-model case both answered n8n's own 500 after 60 s, and the sweeper logged each as `MODEL_TIMEOUT` 83 s after it started (markers count as stale after 75 s; the sweep runs every 15 s). The mock's classification and extraction scores are in `metrics.json` but are not meaningful: they measure its keyword rules, not Claude.
 
-Development data only: the held-out set has not been run.
+### Caveats
+
+- **The data is synthetic, and the same side wrote it.** The messages and their labels were written for this project by the same side that built the system, following [`data/LABELING_GUIDE.md`](data/LABELING_GUIDE.md). They are not customer messages.
+- **100% on a synthetic set mostly says that the five categories, as the guide defines them, are easy to tell apart.** It does not show how the workflow does on real mail, with typos, forwarded threads, messages that fit two categories or writing the guide did not foresee.
+- **n=130.** The Wilson interval still allows an error rate of about 3% on messages like these. Haiku ran once on this set; how much its answers vary between runs was not measured.
+- **Masking is a set of regular expressions.** Zero leaks means the 28 planted values were caught in the formats they were written in. A phone number in a format the patterns do not cover would reach the model, and names are not masked by design (see "What the masking protects, and what it does not").
+- **Failure cases 7 to 9 were tested only against the mock.** The mock imitates a timeout, a 529 and a non-JSON answer; the real API was not seen doing any of them.
+- **Sonnet was not run.** SPEC section 11.5 planned a blind holdout run of `claude-sonnet-5-5` beside Haiku. It was dropped: Haiku made no classification error on the held-out set, so Sonnet could only differ on three extraction answers, cost and latency, and this project calls the paid API only when there is no alternative. There is no comparison between models here.
 
 ## Differences from SPEC version 1
 
@@ -153,12 +203,14 @@ SPEC.md is now version 1.1 and includes these; its §13 lists them.
 - **Guardrails stays on "stop workflow"**, not "continue (using error output)". In 2.18.5 the Sanitize operation drops failed items instead of routing them to the error output (`Guardrails/actions/execute.js`), which would lose the message. Stopping hands it to the error workflow instead.
 - **Basic LLM Chain** writes the draft paragraph; SPEC section 1 did not list it.
 - **`PHONE_LOCAL`** custom pattern, for 7-digit numbers that the built-in phone pattern misses.
-- **Token counts** are stored as null for now. Whether the Text Classifier and Information Extractor expose usage to later nodes has not been checked (SPEC section 12); cost will come from the proxy log in live mode.
+- **Token counts** are stored as null for now. Whether the Text Classifier and Information Extractor expose usage to later nodes has not been checked (SPEC section 12); cost comes from the `usage` blocks in the proxy log (`model_calls.jsonl`).
+- **No Sonnet run.** SPEC section 11.5 planned a blind holdout run of `claude-sonnet-5-5` beside Haiku. It was dropped; the reason is under Caveats.
+- **The holdout mock run is at a later commit than the blind run** (`645a59e`, not `ed9ae8f`). SPEC section 11.5 asks for the same commit. The only commit between them adds the blind run's measurement folder; `workflows/` and `eval/` are identical, and both `run.json` files record the same workflow hashes.
 - The mock file is `eval/mock_llm.py` (SPEC section 11.2 calls it `mock_model.py`).
 
 ## How this was built
 
-I built it with Claude Code; my review agents check each change, then I review it.
+I built this with Claude Code. My review agents check each change first, then I review it myself.
 
 ## License
 
