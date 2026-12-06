@@ -12,8 +12,8 @@ proxy never writes headers down). What it does:
   0. warns if ANTHROPIC_API_KEY is also stored at user or system level (Windows registry). Only the
      name is looked up; the value is never read;
   1. reads the key from ANTHROPIC_API_KEY or, if the variable is not set and stdin is a terminal,
-     asks for it with getpass (nothing else: no argument, no file). With no terminal (a pipe, a
-     redirect from NUL, or Git Bash's mintty) and no variable it stops with exit code 2;
+     asks for it with getpass (nothing else: no argument, no file). With no console on stdin (a
+     pipe, a file or a redirect from NUL) and no variable it stops with exit code 2;
   2. writes the credential JSON to a new file in the user's temp folder, outside the repo. On
      Windows the file's inherited permissions are removed and only the current user is granted
      access (icacls) before the key is written;
@@ -99,9 +99,9 @@ def ask_key(terminal=is_terminal, prompt=getpass.getpass):
     is turned into a refusal too.
     """
     if not terminal():
-        return None, ("%s is not set and there is no terminal to ask for the key. Run the script "
-                      "from PowerShell or Windows Terminal (Git Bash's mintty is not a terminal for "
-                      "Python), or set the variable only for this process." % ENV_VAR)
+        return None, ("%s is not set and there is no terminal to ask for the key (stdin is a pipe "
+                      "or a file). Run the script from PowerShell or Windows Terminal, or set the "
+                      "variable only for this process." % ENV_VAR)
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:

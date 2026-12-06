@@ -80,7 +80,7 @@ python eval/run.py --split dev --mode live --model <model id> --max-usd <USD> --
 
 How to give `live_credential.py` the key, step by step:
 
-1. Stop n8n and open PowerShell or Windows Terminal yourself (not Git Bash: its terminal does not let Python hide what is typed, so the script refuses to ask there).
+1. Stop n8n and open PowerShell or Windows Terminal yourself. If the script says there is no terminal to ask for the key, that is the fix: run it there, with nothing piped into it.
 2. Run `python scripts/live_credential.py` with `ANTHROPIC_API_KEY` not set. It asks `Anthropic API key (not shown as you type):`; paste the key and press Enter. Nothing is shown, and the key does not go into the shell history because it is never part of a command line.
 3. If you prefer the variable, set it from a hidden prompt, run the script, and remove it:
 
@@ -90,7 +90,7 @@ How to give `live_credential.py` the key, step by step:
    Remove-Item Env:ANTHROPIC_API_KEY
    ```
 
-   Do not type `$env:ANTHROPIC_API_KEY = '<the key>'`: PowerShell's PSReadLine saves every command line to a history file on disk, key included.
+   Do not type `$env:ANTHROPIC_API_KEY = '<the key>'`: PowerShell's PSReadLine saves command lines to a history file on disk, so the key would stay there.
 
 The key is never pasted into the chat of a coding assistant, and a coding assistant is never asked to run this step: whatever it reads or runs goes to its model. You run `live_credential.py` yourself, in your own terminal.
 
