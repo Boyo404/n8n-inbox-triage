@@ -77,9 +77,11 @@ class ArrancarAllowListTest(unittest.TestCase):
         res = run(["--version"], self.tmp)
         self.assertNotIn("-DataDir no puede", res.stdout + res.stderr)
 
-    # n8n takes the model key from its encrypted credential, never from the environment, so the
-    # ANTHROPIC_API_KEY that live runs set at user scope must not reach the n8n process. A fake
-    # n8n.cmd first on PATH reports only whether the variable is defined, never its value.
+    # n8n takes the model key from its encrypted credential, never from the environment. The
+    # ANTHROPIC_API_KEY that live_credential.py needs is set only for the process that runs the
+    # import (never at user or system level), but if a shell that has it starts n8n, it must not
+    # reach the n8n process. A fake n8n.cmd first on PATH reports only whether the variable is
+    # defined, never its value.
     def test_n8n_does_not_inherit_the_api_key(self):
         fake_bin = os.path.join(self.tmp, "bin")
         os.makedirs(fake_bin)

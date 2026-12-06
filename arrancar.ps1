@@ -43,8 +43,9 @@ New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 # Limpiar variables heredadas que abren de mas el nodo Code o cambian la base de datos.
 Get-ChildItem Env: | Where-Object { $_.Name -like 'NODE_FUNCTION_ALLOW_*' -or $_.Name -like 'DB_*' } |
     ForEach-Object { Remove-Item -Path ("Env:" + $_.Name) }
-# n8n toma la llave del modelo de su credencial cifrada; la variable de las corridas en vivo
-# (alcance de usuario) no tiene por que llegar al proceso de n8n.
+# n8n toma la llave del modelo de su credencial cifrada. La variable solo se fija para el proceso
+# que importa la credencial (nunca a nivel de usuario o sistema); si aun asi viene heredada, no
+# tiene por que llegar al proceso de n8n.
 Remove-Item -Path Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
 
 # Carpeta de datos propia (n8n crea dentro una subcarpeta .n8n con la base y la clave).

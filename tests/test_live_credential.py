@@ -42,10 +42,11 @@ class LiveCredentialTest(unittest.TestCase):
     def args(self, *extra):
         return ["--data-dir", self.data_dir, "--temp-dir", self.temp_dir, "--port", "5699", *extra]
 
-    def call(self, argv, runner=None, env=None):
+    def call(self, argv, runner=None, env=None, scopes=lambda name: []):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = L.main(argv, environ=self.env if env is None else env, runner=runner or self.ok_runner)
+            code = L.main(argv, environ=self.env if env is None else env, runner=runner or self.ok_runner,
+                          scopes=scopes)
         return code, out.getvalue(), err.getvalue()
 
     def ok_runner(self, cmd, env):
@@ -124,6 +125,14 @@ class LiveCredentialTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("key in clear: 0 of", out)
 
+    def test_warns_when_the_key_is_stored_at_user_level(self):
+        asked = []
+        code, out, err = self.call(self.args(), scopes=lambda name: asked.append(name) or ["user"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(asked, ["ANTHROPIC_API_KEY"])
+        self.assertIn("stored at user level", err)
+        self.assertNotIn(SENTINEL_KEY, out + err)
+
     def test_refusals_create_no_file(self):
         cases = [
             (self.args(), {"PATH": ""}, "is not set"),
@@ -153,6 +162,21 @@ class LiveCredentialTest(unittest.TestCase):
             code, _, err = self.call(argv, runner=self.fail_runner)
         self.assertEqual(code, 2)
         self.assertIn("stop n8n", err)
+
+
+@unittest.skipUnless(os.name == "nt", "Windows registry")
+class PersistentScopeTest(unittest.TestCase):
+    """persistent_scopes() only checks names, so it is tried with variables whose values are harmless."""
+
+    def test_finds_a_variable_stored_at_user_level(self):
+        self.assertIn("user", L.persistent_scopes("TEMP"))  # Windows keeps TEMP in HKCU\Environment
+
+    def test_a_missing_variable_is_not_found(self):
+        self.assertEqual(L.persistent_scopes("INBOX_TRIAGE_NO_SUCH_VAR_" + secrets.token_hex(4)), [])
+
+    def test_an_unreadable_key_is_skipped(self):
+        keys = (("HKEY_CURRENT_USER", r"Software\inbox-triage-no-such-key-" + secrets.token_hex(4), "user"),)
+        self.assertEqual(L.persistent_scopes("TEMP", keys), [])
 
 
 class ScanTest(unittest.TestCase):

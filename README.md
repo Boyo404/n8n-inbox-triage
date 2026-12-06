@@ -72,12 +72,13 @@ python eval/run.py --split dev --mode mock --label local      # sends the 60 dev
 Not run yet against the real API. A live run sends the cases to Claude through a logging proxy, `eval/proxy.py`, on 127.0.0.1. The proxy forwards each call to `https://api.anthropic.com` and keeps the request body, the `usage` block and the cost; it never keeps a header, so the API key passes through without being written down. The n8n credential's Base URL points to the proxy, so with the proxy stopped n8n cannot reach the API at all.
 
 ```
-# n8n stopped; ANTHROPIC_API_KEY set at user scope (a new shell sees it)
+# n8n stopped; ANTHROPIC_API_KEY set only for the process that runs the import, removed when it ends
 python scripts/live_credential.py                 # imports the key into n8n, Base URL http://127.0.0.1:8098
 powershell -ExecutionPolicy Bypass -File arrancar.ps1
 python eval/run.py --split dev --mode live --model <model id> --max-usd <USD> --label <name>
 ```
 
+- The key goes in `ANTHROPIC_API_KEY` only for the session or process that runs `live_credential.py`, and is removed when it ends. Never store it at user or system level: every process the user starts inherits those variables, coding assistants included. `live_credential.py` is the only step that needs the key; `eval/run.py` and `eval/proxy.py` never see it, because n8n sends it from its encrypted credential. On Windows, `live_credential.py` warns if the variable is stored at user or system level (it checks that the name exists in the registry and never reads the value).
 - `live_credential.py` writes the credential to a temporary file in the user's temp folder, readable only by the current user, imports it with `arrancar.ps1 -N8nArgs import:credentials` and deletes it in a `finally`. Then it searches the n8n data folder and the repo for the key in clear and fails on any hit. On a fresh data folder, run it before `scripts/instalar.ps1`, which cannot publish the main workflow without this credential. `arrancar.ps1` removes `ANTHROPIC_API_KEY` from n8n's environment; n8n reads the key only from its encrypted credential.
 - `--model` must be the model the workflow asks for (node Claude in `workflows/inbox-triage.json`); a synthetic message sent before the first case checks it, and also checks that the proxy logs the calls.
 - `--max-usd` is required. The model needs a price in `eval/prices.json` with its source URL and date; without it the run does not start. The proxy refuses calls past the limit and the harness stops sending, so the overshoot is at most one message. A stopped run is written with `"complete": false`.

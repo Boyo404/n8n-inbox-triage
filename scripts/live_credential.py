@@ -2,7 +2,12 @@
 
     python scripts/live_credential.py [--data-dir .n8n-data] [--port 5680] [--proxy-url http://127.0.0.1:8098]
 
-Run it with n8n STOPPED, from a shell where ANTHROPIC_API_KEY is set. What it does:
+Run it with n8n STOPPED, with ANTHROPIC_API_KEY set only for this process (and removed when it
+ends). Never store the variable at user or system level: every process the user starts inherits it,
+coding assistants included. This script is the only one that needs the key; eval/run.py and
+eval/proxy.py never see it. What it does:
+  0. warns if ANTHROPIC_API_KEY is also stored at user or system level (Windows registry). Only the
+     name is looked up; the value is never read;
   1. reads the key from ANTHROPIC_API_KEY (nothing else: no argument, no file);
   2. writes the credential JSON to a new file in the user's temp folder, outside the repo. On
      Windows the file's inherited permissions are removed and only the current user is granted
@@ -34,6 +39,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mock_credential import ANTHROPIC_ID, ANTHROPIC_NAME  # noqa: E402
@@ -42,10 +48,41 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARRANCAR = ROOT / "arrancar.ps1"
 ENV_VAR = "ANTHROPIC_API_KEY"
 SKIP_IN_REPO = {ROOT / ".git", ROOT / "data" / "holdout.jsonl"}  # holdout: sealed, never opened
+# Where Windows keeps persistent environment variables: (root key name, subkey, scope shown to the user).
+PERSISTENT_ENV_KEYS = (
+    ("HKEY_CURRENT_USER", "Environment", "user"),
+    ("HKEY_LOCAL_MACHINE", r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment", "system"),
+)
 
 
 def is_local(url):
     return url.startswith(("http://127.0.0.1:", "http://localhost:"))
+
+
+def persistent_scopes(name, keys=PERSISTENT_ENV_KEYS):
+    """Scopes ("user", "system") where Windows stores `name` as a persistent environment variable.
+
+    Only the existence of the value is checked: RegQueryValueExW is called with no data buffer, so
+    the value itself is never read into this process (winreg's QueryValueEx and EnumValue would
+    return it). Off Windows, or if the registry cannot be read, the answer is an empty list.
+    """
+    if os.name != "nt":
+        return []
+    import ctypes
+    import winreg
+    query = ctypes.windll.advapi32.RegQueryValueExW
+    query.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p,
+                      ctypes.c_void_p, ctypes.c_void_p]
+    query.restype = ctypes.c_long
+    found = []
+    for root, subkey, scope in keys:
+        try:
+            with winreg.OpenKey(getattr(winreg, root), subkey, 0, winreg.KEY_QUERY_VALUE) as handle:
+                if query(handle.handle, name, None, None, None, None) == 0:  # ERROR_SUCCESS: it exists
+                    found.append(scope)
+        except OSError:
+            continue
+    return found
 
 
 def port_in_use(port, host="127.0.0.1"):
@@ -121,7 +158,7 @@ def files_containing(key, roots, skip=()):
     return hits, scanned
 
 
-def main(argv=None, environ=None, runner=run_import):
+def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
     environ = os.environ if environ is None else environ
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data-dir", default=str(ROOT / ".n8n-data"))
@@ -132,8 +169,14 @@ def main(argv=None, environ=None, runner=run_import):
 
     key = (environ.get(ENV_VAR) or "").strip()
     if not key:
-        print("%s is not set in this shell (open a new one after setting it)" % ENV_VAR, file=sys.stderr)
+        print("%s is not set for this process: launch the script with the variable set only for it"
+              % ENV_VAR, file=sys.stderr)
         return 2
+    stored = scopes(ENV_VAR)
+    if stored:
+        print("warning: %s is stored at %s level, so every process inherits it, coding assistants "
+              "included. Remove it from there and set it only for the process that runs this import."
+              % (ENV_VAR, " and ".join(stored)), file=sys.stderr)
     if not is_local(args.proxy_url):
         print("refusing: the Base URL must be the local proxy (http://127.0.0.1:<port>)", file=sys.stderr)
         return 2
