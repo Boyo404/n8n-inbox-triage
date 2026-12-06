@@ -93,6 +93,15 @@ class MainRefusesTest(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn("--max-usd is required", err)
 
+    def test_lookalike_local_urls(self):
+        for flag in ("--proxy-url", "--base-url", "--mock-url"):
+            for url in ("http://127.0.0.1:8098@evil.test", "http://localhost.evil.test:8098", "http://127.0.0.1"):
+                with self.subTest(flag=flag, url=url):
+                    code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "x", "--max-usd", "1",
+                                               flag, url])
+                    self.assertEqual(code, 2)
+                    self.assertIn("non-local", err)
+
     def test_non_local_proxy(self):
         code, err = self.run_main(["--split", "dev", "--mode", "live", "--model", "x", "--max-usd", "1",
                                    "--proxy-url", "https://api.anthropic.com"])

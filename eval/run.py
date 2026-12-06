@@ -898,8 +898,7 @@ def main(argv=None):
         return 1 if problems else 0
     if not args.split:
         ap.error("--split is required unless --validate is given")
-    if not all(u.startswith(("http://127.0.0.1", "http://localhost"))
-               for u in (args.base_url, args.mock_url, args.proxy_url)):
+    if not all(P.is_loopback_url(u) for u in (args.base_url, args.mock_url, args.proxy_url)):
         print("refusing to run against a non-local URL", file=sys.stderr)
         return 2
     return run(args)

@@ -39,10 +39,11 @@ import socket
 import subprocess
 import sys
 import tempfile
-from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval"))
 from mock_credential import ANTHROPIC_ID, ANTHROPIC_NAME  # noqa: E402
+from proxy import is_loopback_url  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARRANCAR = ROOT / "arrancar.ps1"
@@ -56,7 +57,8 @@ PERSISTENT_ENV_KEYS = (
 
 
 def is_local(url):
-    return url.startswith(("http://127.0.0.1:", "http://localhost:"))
+    """The Base URL stored with the key: exact loopback host, no `@`, a port from 1024 to 65535."""
+    return is_loopback_url(url)
 
 
 def persistent_scopes(name, keys=PERSISTENT_ENV_KEYS):

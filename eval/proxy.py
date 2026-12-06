@@ -136,6 +136,19 @@ def valid_limit(value):
             and math.isfinite(value) and value > 0)
 
 
+def is_loopback_url(url):
+    """True for http://127.0.0.1:<port> or http://localhost:<port>, with an exact host, no user
+    info (`@`) and a port from 1024 to 65535. Used for every local address that the key or the
+    webhook token may be sent to."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:  # a port that is not a number, or above 65535
+        return False
+    return (parsed.scheme == "http" and "@" not in parsed.netloc and "\\" not in parsed.netloc
+            and parsed.hostname in ("127.0.0.1", "localhost") and port is not None and 1024 <= port <= 65535)
+
+
 def check_upstream(url):
     """Only the real API, or 127.0.0.1 for the tests: the key must not reach any other host."""
     parsed = urlparse(url)

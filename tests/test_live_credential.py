@@ -179,6 +179,22 @@ class PersistentScopeTest(unittest.TestCase):
         self.assertEqual(L.persistent_scopes("TEMP", keys), [])
 
 
+class IsLocalTest(unittest.TestCase):
+    def test_loopback_with_a_normal_port(self):
+        for url in ("http://127.0.0.1:8098", "http://localhost:8098", "http://127.0.0.1:8098/", "http://LOCALHOST:8098"):
+            with self.subTest(url=url):
+                self.assertTrue(L.is_local(url))
+
+    def test_lookalikes_userinfo_and_odd_ports(self):
+        for url in ("http://127.0.0.1:8098@evil.test", "http://user@127.0.0.1:8098", "http://127.0.0.1:@evil.test:80",
+                    "http://localhost:8098.evil.test", "http://127.0.0.1.evil.test:8098", "http://localhost.evil.test:80",
+                    "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:80", "http://127.0.0.1:99999",
+                    "http://127.0.0.1:x", "https://127.0.0.1:8098", "http://10.0.0.2:8098", "http://[::1]:8098",
+                    "http://127.0.0.1:8098\@evil.test", "127.0.0.1:8098", ""):
+            with self.subTest(url=url):
+                self.assertFalse(L.is_local(url))
+
+
 class ScanTest(unittest.TestCase):
     def test_skipped_files_are_not_read(self):
         tmp = tempfile.mkdtemp()
