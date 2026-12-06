@@ -72,13 +72,29 @@ python eval/run.py --split dev --mode mock --label local      # sends the 60 dev
 Not run yet against the real API. A live run sends the cases to Claude through a logging proxy, `eval/proxy.py`, on 127.0.0.1. The proxy forwards each call to `https://api.anthropic.com` and keeps the request body, the `usage` block and the cost; it never keeps a header, so the API key passes through without being written down. The n8n credential's Base URL points to the proxy, so with the proxy stopped n8n cannot reach the API at all.
 
 ```
-# n8n stopped; ANTHROPIC_API_KEY set only for the process that runs the import, removed when it ends
-python scripts/live_credential.py                 # imports the key into n8n, Base URL http://127.0.0.1:8098
+# n8n stopped, in PowerShell or Windows Terminal
+python scripts/live_credential.py                 # asks for the key, imports it into n8n, Base URL http://127.0.0.1:8098
 powershell -ExecutionPolicy Bypass -File arrancar.ps1
 python eval/run.py --split dev --mode live --model <model id> --max-usd <USD> --label <name>
 ```
 
-- The key goes in `ANTHROPIC_API_KEY` only for the session or process that runs `live_credential.py`, and is removed when it ends. Never store it at user or system level: every process the user starts inherits those variables, coding assistants included. `live_credential.py` is the only step that needs the variable. `eval/run.py` and `eval/proxy.py` do not need it: n8n sends the key from its encrypted credential, and it only passes through the proxy (inside the `eval/run.py` process unless `--external-proxy` is used) as a header that is never written down. On Windows, `live_credential.py` warns if the variable is stored at user or system level (it checks that the name exists in the registry and never reads the value).
+How to give `live_credential.py` the key, step by step:
+
+1. Stop n8n and open PowerShell or Windows Terminal yourself (not Git Bash: its terminal does not let Python hide what is typed, so the script refuses to ask there).
+2. Run `python scripts/live_credential.py` with `ANTHROPIC_API_KEY` not set. It asks `Anthropic API key (not shown as you type):`; paste the key and press Enter. Nothing is shown, and the key does not go into the shell history because it is never part of a command line.
+3. If you prefer the variable, set it from a hidden prompt, run the script, and remove it:
+
+   ```
+   $env:ANTHROPIC_API_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'key')).Password
+   python scripts/live_credential.py
+   Remove-Item Env:ANTHROPIC_API_KEY
+   ```
+
+   Do not type `$env:ANTHROPIC_API_KEY = '<the key>'`: PowerShell's PSReadLine saves every command line to a history file on disk, key included.
+
+The key is never pasted into the chat of a coding assistant, and a coding assistant is never asked to run this step: whatever it reads or runs goes to its model. You run `live_credential.py` yourself, in your own terminal.
+
+- If `ANTHROPIC_API_KEY` is set, `live_credential.py` uses it and does not ask; set it only for the session that runs the script, and remove it when the script ends. Never store it at user or system level: every process the user starts inherits those variables, coding assistants included. `live_credential.py` is the only step that needs the key. `eval/run.py` and `eval/proxy.py` do not need it: n8n sends the key from its encrypted credential, and it only passes through the proxy (inside the `eval/run.py` process unless `--external-proxy` is used) as a header that is never written down. On Windows, `live_credential.py` warns if the variable is stored at user or system level (it checks that the name exists in the registry and never reads the value).
 - `live_credential.py` writes the credential to a temporary file in the user's temp folder, readable only by the current user, imports it with `arrancar.ps1 -N8nArgs import:credentials` and deletes it in a `finally`. Then it searches the n8n data folder and the repo for the key in clear and fails on any hit. On a fresh data folder, run it before `scripts/instalar.ps1`, which cannot publish the main workflow without this credential. `arrancar.ps1` removes `ANTHROPIC_API_KEY` from n8n's environment; n8n reads the key only from its encrypted credential.
 - `--model` must be the model the workflow asks for (node Claude in `workflows/inbox-triage.json`); a synthetic message sent before the first case checks it, and also checks that the proxy logs the calls.
 - `--max-usd` is required. The model needs a price in `eval/prices.json` with its source URL and date; without it the run does not start. The proxy refuses calls past the limit and the harness stops sending, so the overshoot is at most one message. A stopped run is written with `"complete": false`.

@@ -2,14 +2,18 @@
 
     python scripts/live_credential.py [--data-dir .n8n-data] [--port 5680] [--proxy-url http://127.0.0.1:8098]
 
-Run it with n8n STOPPED, with ANTHROPIC_API_KEY set only for this process (and removed when it
-ends). Never store the variable at user or system level: every process the user starts inherits it,
-coding assistants included. This script is the only one that needs the variable; eval/run.py
+Run it with n8n STOPPED, from PowerShell or Windows Terminal, and paste the key when it asks: the
+prompt does not show what is typed, and the key is kept out of the shell history. If
+ANTHROPIC_API_KEY is set for this process the script uses it instead and does not ask. Never store
+the variable at user or system level: every process the user starts inherits it, coding assistants
+included. This script is the only one that needs the key; eval/run.py
 and eval/proxy.py do not (the key reaches the proxy as a header from n8n's credential, and the
 proxy never writes headers down). What it does:
   0. warns if ANTHROPIC_API_KEY is also stored at user or system level (Windows registry). Only the
      name is looked up; the value is never read;
-  1. reads the key from ANTHROPIC_API_KEY (nothing else: no argument, no file);
+  1. reads the key from ANTHROPIC_API_KEY or, if the variable is not set and stdin is a terminal,
+     asks for it with getpass (nothing else: no argument, no file). With no terminal (a pipe, a
+     redirect from NUL, or Git Bash's mintty) and no variable it stops with exit code 2;
   2. writes the credential JSON to a new file in the user's temp folder, outside the repo. On
      Windows the file's inherited permissions are removed and only the current user is granted
      access (icacls) before the key is written;
@@ -41,6 +45,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval"))
@@ -56,6 +61,58 @@ PERSISTENT_ENV_KEYS = (
     ("HKEY_CURRENT_USER", "Environment", "user"),
     ("HKEY_LOCAL_MACHINE", r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment", "system"),
 )
+
+
+PROMPT = "Anthropic API key (not shown as you type): "
+
+
+def is_terminal(stream=None):
+    """True only if `stream` (default: stdin) is an interactive terminal.
+
+    On Windows isatty() is also true for the NUL device (`< NUL`, `< /dev/null`), and getpass would
+    then wait for console input forever, so there the stream must also be a console (GetConsoleMode
+    succeeds on its handle).
+    """
+    stream = sys.stdin if stream is None else stream
+    try:
+        if not stream.isatty():
+            return False
+        if os.name != "nt":
+            return True
+        import ctypes
+        import msvcrt
+        handle = msvcrt.get_osfhandle(stream.fileno())
+        mode = ctypes.c_uint32()
+        get_mode = ctypes.windll.kernel32.GetConsoleMode
+        get_mode.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        get_mode.restype = ctypes.c_int
+        return bool(get_mode(handle, ctypes.byref(mode)))
+    except (AttributeError, ValueError, OSError):  # io.UnsupportedOperation is both
+        return False
+
+
+def ask_key(terminal=is_terminal, prompt=getpass.getpass):
+    """(key, None) with the key typed at a terminal, or (None, reason). The key is never echoed.
+
+    getpass only hides what is typed when it controls a terminal; otherwise it warns and reads stdin
+    with echo. So a stdin that is not a terminal is refused before getpass is called, and the warning
+    is turned into a refusal too.
+    """
+    if not terminal():
+        return None, ("%s is not set and there is no terminal to ask for the key. Run the script "
+                      "from PowerShell or Windows Terminal (Git Bash's mintty is not a terminal for "
+                      "Python), or set the variable only for this process." % ENV_VAR)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            key = (prompt(PROMPT) or "").strip()
+        except getpass.GetPassWarning:
+            return None, "the key could not be read without echo: run the script from PowerShell or Windows Terminal"
+        except (EOFError, KeyboardInterrupt):
+            return None, "no key entered: nothing was imported"
+    if not key:
+        return None, "no key entered: nothing was imported"
+    return key, None
 
 
 def is_local(url):
@@ -185,7 +242,8 @@ def files_containing(key, roots, skip=()):
     return hits, scanned
 
 
-def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
+def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes, terminal=is_terminal,
+         prompt=getpass.getpass):
     environ = os.environ if environ is None else environ
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data-dir", default=str(ROOT / ".n8n-data"))
@@ -203,22 +261,24 @@ def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
     if deleted or left:
         print("cred-live-* files left by an earlier run: %d deleted, %d could not be deleted" % (deleted, left))
 
-    key = (environ.get(ENV_VAR) or "").strip()
-    if not key:
-        print("%s is not set for this process: launch the script with the variable set only for it"
-              % ENV_VAR, file=sys.stderr)
-        return 2
     stored = scopes(ENV_VAR)
     if stored:
         print("warning: %s is stored at %s level, so every process inherits it, coding assistants "
               "included. Remove it from there and set it only for the process that runs this import."
               % (ENV_VAR, " and ".join(stored)), file=sys.stderr)
+    # Checked before the key is asked for, so nobody types it in for a run that is refused anyway.
     if not is_local(args.proxy_url):
         print("refusing: the Base URL must be the local proxy (http://127.0.0.1:<port>)", file=sys.stderr)
         return 2
     if port_in_use(args.port):
         print("port %d is in use: stop n8n before importing" % args.port, file=sys.stderr)
         return 2
+    key = (environ.get(ENV_VAR) or "").strip()
+    if not key:
+        key, reason = ask_key(terminal, prompt)
+        if not key:
+            print(reason, file=sys.stderr)
+            return 2
 
     fd, name = tempfile.mkstemp(prefix="cred-live-", suffix=".json", dir=str(temp_dir))
     path = pathlib.Path(name)

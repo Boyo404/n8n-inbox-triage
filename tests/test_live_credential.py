@@ -43,12 +43,15 @@ class LiveCredentialTest(unittest.TestCase):
     def args(self, *extra):
         return ["--data-dir", self.data_dir, "--temp-dir", self.temp_dir, "--port", "5699", *extra]
 
-    def call(self, argv, runner=None, env=None, scopes=lambda name: []):
+    def call(self, argv, runner=None, env=None, scopes=lambda name: [], tty=False, prompt=None):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = L.main(argv, environ=self.env if env is None else env, runner=runner or self.ok_runner,
-                          scopes=scopes)
+                          scopes=scopes, terminal=lambda: tty, prompt=prompt or self.no_prompt)
         return code, out.getvalue(), err.getvalue()
+
+    def no_prompt(self, text):
+        raise AssertionError("getpass must not be called")
 
     def ok_runner(self, cmd, env):
         path = cred_path_from(cmd)
@@ -217,6 +220,73 @@ class LiveCredentialTest(unittest.TestCase):
     def fail_runner(self, cmd, env):
         raise AssertionError("n8n must not be called")
 
+    # The key typed at a terminal (getpass), for when the variable is not set.
+
+    def no_key_env(self):
+        return {k: v for k, v in self.env.items() if k != "ANTHROPIC_API_KEY"}
+
+    def test_the_variable_wins_and_getpass_is_not_called(self):
+        code, out, err = self.call(self.args(), tty=True)  # no_prompt raises if called
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.seen["content"][0]["data"]["apiKey"], SENTINEL_KEY)
+
+    def test_without_the_variable_the_key_is_asked_at_the_terminal(self):
+        asked = []
+        typed = "  " + SENTINEL_KEY + "  "
+        code, out, err = self.call(self.args(), env=self.no_key_env(), tty=True,
+                                   prompt=lambda text: asked.append(text) or typed)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(asked, [L.PROMPT])
+        self.assertEqual(self.seen["content"][0]["data"]["apiKey"], SENTINEL_KEY)  # stripped
+        self.assertNotIn("ANTHROPIC_API_KEY", self.seen["env"])
+        self.assertNotIn(SENTINEL_KEY, json.dumps(self.seen["env"]))
+        self.assertNotIn(SENTINEL_KEY, " ".join(self.seen["cmd"]))
+        self.assertNotIn(SENTINEL_KEY, out + err)
+        self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_without_a_terminal_it_stops_before_getpass(self):
+        key, reason = L.ask_key(lambda: False, prompt=self.no_prompt)
+        self.assertIsNone(key)
+        self.assertIn("no terminal", reason)
+        self.assertIn("PowerShell", reason)
+        code, out, err = self.call(self.args(), env=self.no_key_env(), runner=self.fail_runner)
+        self.assertEqual(code, 2)
+        self.assertIn("is not set and there is no terminal", err)
+        self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_an_empty_or_cancelled_entry_imports_nothing(self):
+        def cancel(text):
+            raise KeyboardInterrupt
+
+        def eof(text):
+            raise EOFError
+        for name, prompt in (("empty", lambda text: ""), ("spaces", lambda text: "   "),
+                             ("ctrl-c", cancel), ("eof", eof)):
+            with self.subTest(name=name):
+                code, out, err = self.call(self.args(), env=self.no_key_env(), runner=self.fail_runner,
+                                           tty=True, prompt=prompt)
+                self.assertEqual(code, 2)
+                self.assertIn("no key entered", err)
+                self.assertEqual(os.listdir(self.temp_dir), [])
+
+    def test_getpass_that_would_echo_is_refused(self):
+        def echoing(text):  # what getpass does when it cannot control the terminal
+            import warnings
+            warnings.warn("Can not control echo on the terminal.", getpass.GetPassWarning)
+            return SENTINEL_KEY
+        code, out, err = self.call(self.args(), env=self.no_key_env(), runner=self.fail_runner,
+                                   tty=True, prompt=echoing)
+        self.assertEqual(code, 2)
+        self.assertIn("without echo", err)
+        self.assertNotIn(SENTINEL_KEY, out + err)
+
+    def test_a_refused_run_does_not_ask_for_the_key(self):
+        for argv in (self.args("--proxy-url", "https://api.anthropic.com"),):
+            code, out, err = self.call(argv, env=self.no_key_env(), runner=self.fail_runner,
+                                       tty=True)  # no_prompt raises if called
+            self.assertEqual(code, 2)
+            self.assertIn("local proxy", err)
+
     def test_refuses_while_n8n_runs(self):
         import socket
         with socket.socket() as srv:
@@ -244,6 +314,38 @@ class PersistentScopeTest(unittest.TestCase):
         self.assertEqual(L.persistent_scopes("TEMP", keys), [])
 
 
+class IsTerminalTest(unittest.TestCase):
+    """What counts as a terminal. Windows says isatty() is true for NUL; getpass would then hang."""
+
+    def test_the_null_device_is_not_a_terminal(self):
+        with open(os.devnull, encoding="utf-8") as null:
+            self.assertFalse(L.is_terminal(null))
+
+    def test_a_pipe_is_not_a_terminal(self):
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, encoding="utf-8") as r, os.fdopen(write_fd, "w", encoding="utf-8"):
+            self.assertFalse(L.is_terminal(r))
+
+    def test_streams_without_a_file_are_not_terminals(self):
+        for stream in (io.StringIO(), object()):
+            with self.subTest(stream=type(stream).__name__):
+                self.assertFalse(L.is_terminal(stream))
+
+    def test_the_script_with_stdin_from_null_stops_instead_of_waiting(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            env = {k: v for k, v in os.environ.items() if k.upper() != "ANTHROPIC_API_KEY"}
+            with open(os.devnull, "rb") as null:
+                res = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "live_credential.py"),
+                                      "--temp-dir", tmp, "--port", "5699",
+                                      "--data-dir", os.path.join(tmp, "data")],
+                                     stdin=null, capture_output=True, text=True, env=env, timeout=60)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("no terminal", res.stderr)
+
+
 class IsLocalTest(unittest.TestCase):
     def test_loopback_with_a_normal_port(self):
         for url in ("http://127.0.0.1:8098", "http://localhost:8098", "http://127.0.0.1:8098/", "http://LOCALHOST:8098"):
@@ -255,7 +357,7 @@ class IsLocalTest(unittest.TestCase):
                     "http://localhost:8098.evil.test", "http://127.0.0.1.evil.test:8098", "http://localhost.evil.test:80",
                     "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:80", "http://127.0.0.1:99999",
                     "http://127.0.0.1:x", "https://127.0.0.1:8098", "http://10.0.0.2:8098", "http://[::1]:8098",
-                    "http://127.0.0.1:8098\@evil.test", "127.0.0.1:8098", ""):
+                    r"http://127.0.0.1:8098\@evil.test", "127.0.0.1:8098", ""):
             with self.subTest(url=url):
                 self.assertFalse(L.is_local(url))
 
