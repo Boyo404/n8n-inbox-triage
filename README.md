@@ -108,7 +108,7 @@ python -m unittest discover -s tests -v
 python scripts/check_leaks.py
 ```
 
-The pre-push hook in `scripts/hooks/` runs the leak scan over the tree and the whole history and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`, which stays sealed until the blind run.
+The pre-push hook in `scripts/hooks/` runs the leak scan over the files git tracks or does not ignore (what `.gitignore` or `.git/info/exclude` keep out is not scanned) and over the whole history, and blocks the push if it finds anything. Enable it with `git config core.hooksPath scripts/hooks` and set `LEAK_TERMS_FILE` to a private term list kept outside the repo. The scan never opens `data/holdout.jsonl`, which stays sealed until the blind run.
 
 ## Before real data
 

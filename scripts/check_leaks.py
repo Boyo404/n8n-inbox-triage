@@ -6,7 +6,11 @@
 What it looks for:
   - Mexican tax ids (RFC, CURP), personal e-mail addresses, home-folder paths
     on Windows, macOS and Linux, and API keys or private keys;
-  - every file in the tree, measurements/ included even if git ignores it;
+  - every file in the tree that can ship: what git tracks plus what it does not
+    ignore (`git ls-files --cached --others --exclude-standard`), so a new file
+    counts before it is added. What .gitignore or .git/info/exclude keep out
+    (local notes, n8n's data folder) never ships and is not scanned. Outside a
+    git repository every file is walked;
   - every patch in `git log -p --all`, so a secret deleted later still counts;
   - the author and committer of every commit, which must be the public
     identity below, and model trailers in commit messages.
@@ -142,7 +146,32 @@ def scan_text(text, where, terms=()):
     return findings
 
 
+def tree_files(root):
+    """Paths (relative, with /) that git tracks or does not ignore, or None if root is not a repository.
+
+    Raises RuntimeError when root is a repository and git ls-files fails: a failure never means "no files".
+    """
+    try:
+        probe = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], capture_output=True, check=False)
+    except OSError:
+        return None
+    if probe.returncode != 0:
+        return None
+    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    return sorted({p for p in listed.stdout.decode("utf-8", errors="replace").split("\0") if p})
+
+
 def iter_tree(root):
+    files = tree_files(root)
+    if files is not None:
+        for rel in files:
+            parts = rel.split("/")
+            if any(part in SKIP_DIRS for part in parts[:-1]) or rel.endswith(SKIP_SUFFIXES) or rel in SKIP_FILES:
+                continue
+            path = os.path.join(root, *parts)
+            if os.path.isfile(path):  # a tracked file deleted in the working tree is skipped
+                yield path
+        return
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for name in sorted(filenames):
@@ -281,8 +310,13 @@ def main(argv=None):
     else:
         print("private terms: NOT CHECKED (no --terms and no LEAK_TERMS_FILE)")
 
-    findings = scan_tree(args.root, terms)
-    print("tree: scanned (measurements/ included; skipped: %s)" % ", ".join(sorted(SKIP_FILES | {".n8n-data/"})))
+    try:
+        mode = "git ls-files: tracked and not ignored" if tree_files(args.root) is not None else "not a git repository: every file"
+        findings = scan_tree(args.root, terms)
+    except RuntimeError as exc:
+        print("tree: ERROR %s" % exc)
+        return 2
+    print("tree: scanned (%s; skipped: %s)" % (mode, ", ".join(sorted(SKIP_FILES | {".n8n-data/"}))))
     if not args.no_history:
         try:
             hist, commits = scan_history(args.root, terms)
