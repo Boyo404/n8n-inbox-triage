@@ -1,0 +1,34 @@
+{
+  "run_id": "r20261206T204209Z",
+  "started": "2026-12-06T20:42:09.252761+00:00",
+  "ended": "2026-12-06T20:49:23.512597+00:00",
+  "split": "holdout",
+  "mode": "live",
+  "label": "blind-haiku-5-5",
+  "git": {
+    "commit": "ed9ae8fd6ad6ea179f289a6b546be8dfc31ad877",
+    "workflows_or_eval_dirty": false
+  },
+  "workflow_sha256": {
+    "approve.json": "f638429ed9573068046d112272e096191b4e0eb6885a4672407f83141b3fdf8c",
+    "error-handler.json": "a1ba3d5ea6ff7f77ad94b1e6ee3d955dfb947597097e732ce295b18b5a15ea61",
+    "export.json": "f34fe12aef795842d5744a62f300562adab957cc5c6b468dd745c124c36ca73c",
+    "inbox-triage.json": "8cc1e5959f872067b7d9860ac58cfd0c70ac5f66094a16a73c170137ae8a6081",
+    "setup.json": "d57bb0d1412620810a754ed46b3529ba5d444087cc58b005d308105b1a3bd641"
+  },
+  "dataset_sha256": "7feea45c70f0d2a0d3b91c7ab165a59c46de6610459dc6868e31a1aeb0fe9fd0",
+  "n8n_version": "2.49.9",
+  "model_ids": [
+    "claude-haiku-5-5"
+  ],
+  "model_ids_at_the_api": [
+    "claude-haiku-5-5"
+  ],
+  "model_note": "model ids as asked by n8n and as answered by the API, from the proxy log",
+  "model_key": "claude-haiku-5-5",
+  "blind": true,
+  "post_fix": false,
+  "complete": true,
+  "cases_sent": 140,
+  "max_usd": 3.0
+}
