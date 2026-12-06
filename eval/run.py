@@ -410,6 +410,11 @@ def run_cases(args, split_file, calls_base, live, prices, model_key, blind):
             return 2
         extra_accepted.append(pre_mid)
 
+    out_dir = None
+    if blind is not None:  # holdout: mark the folder before any case is sent
+        out_dir = new_out_dir(args, run_id, started)
+        write_stub(out_dir, args, run_id, started, {"model_key": model_key, "blind": blind, "post_fix": not blind})
+
     print("run %s: %d cases from %s%s" % (run_id, len(rows), split_file.name,
                                          "" if blind is None else (" (blind)" if blind else " (post-fix)")), flush=True)
 
@@ -545,7 +550,8 @@ def run_cases(args, split_file, calls_base, live, prices, model_key, blind):
             result["gates_failed"].append("model probes failed (no category, two categories, rejected)")
     meta = {"model_key": model_key, "blind": blind, "post_fix": None if blind is None else not blind,
             "complete": not stopped, "max_usd": args.max_usd if live else None}
-    out_dir = write_outputs(args, run_id, started, ended, rows_run, cases, export_final, calls, result, approval, meta)
+    out_dir = write_outputs(args, run_id, started, ended, rows_run, cases, export_final, calls, result, approval, meta,
+                            out_dir)
     print_summary(result, out_dir, quiet=args.split == "holdout")
     return 1 if result["gates_failed"] else 0
 
@@ -715,12 +721,29 @@ def compute(rows, cases, export, export_final, calls, mode, outbox_before, appro
     }
 
 
-def write_outputs(args, run_id, started, ended, rows, cases, export, calls, result, approval, meta=None):
+def new_out_dir(args, run_id, started, root=None):
+    root = pathlib.Path(root or MEASUREMENTS)
     name = "%s_%s_%s_%s" % (started.strftime("%Y-%m-%d"), args.split, args.mode, args.label)
-    out_dir = MEASUREMENTS / name
+    out_dir = root / name
     if out_dir.exists():
-        out_dir = MEASUREMENTS / (name + "_" + run_id)
+        out_dir = root / (name + "_" + run_id)
     out_dir.mkdir(parents=True)
+    return out_dir
+
+
+def write_stub(out_dir, args, run_id, started, meta):
+    """A holdout run marks its folder before the first case is sent. If the run dies on the way,
+    the folder still says that a blind run for this model and mode was started (SPEC 11.5)."""
+    stub = {"run_id": run_id, "started": started.isoformat(), "split": args.split, "mode": args.mode,
+            "label": args.label, "model_key": meta.get("model_key"), "blind": meta.get("blind"),
+            "post_fix": meta.get("post_fix"), "complete": False,
+            "note": "written before the first case; the end of the run replaces it"}
+    (out_dir / "run.json").write_text(json.dumps(stub, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def write_outputs(args, run_id, started, ended, rows, cases, export, calls, result, approval, meta=None,
+                  out_dir=None):
+    out_dir = out_dir or new_out_dir(args, run_id, started)
     models = sorted({r.get("model") for r in export.get("inbox_triage", []) if r.get("model")})
     meta = meta or {}
     live = args.mode == "live"

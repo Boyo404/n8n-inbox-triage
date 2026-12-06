@@ -114,6 +114,17 @@ class BlindTest(unittest.TestCase):
         self.assertEqual(R.prior_blind_runs("holdout", "live", "model-b", self.root), [])
         self.assertEqual(R.prior_blind_runs("holdout", "mock", "mock", self.root), [])
 
+    def test_a_blind_run_that_dies_after_the_stub_still_counts(self):
+        import datetime as dt
+        run_args = argparse.Namespace(split="holdout", mode="live", label="blind-a")
+        started = dt.datetime(2026, 12, 6, tzinfo=dt.timezone.utc)
+        out_dir = R.new_out_dir(run_args, "r1", started, root=self.root)
+        R.write_stub(out_dir, run_args, "r1", started, {"model_key": "model-a", "blind": True, "post_fix": False})
+        # nothing else is written (the run died): the next run for this model is post-fix
+        self.assertEqual(R.prior_blind_runs("holdout", "live", "model-a", self.root), [out_dir.name])
+        with open(os.path.join(out_dir, "run.json"), encoding="utf-8") as fh:
+            self.assertIs(json.load(fh)["complete"], False)
+
     def test_post_fix_runs_do_not_count_as_blind(self):
         self.write("post", split="holdout", mode="live", blind=False, model_key="model-a")
         self.assertEqual(R.prior_blind_runs("holdout", "live", "model-a", self.root), [])
