@@ -13,7 +13,9 @@ Standard library only. It listens on 127.0.0.1 and forwards to api.anthropic.com
 Spending limit. Every call is priced with eval/prices.json. The proxy refuses (400, not forwarded):
   - a model whose price is missing, or has no source URL or date (it could not be capped);
   - any call once the money spent reaches --max-usd;
-  - any call after an answer whose `usage` could not be read.
+  - any call after an answer whose `usage` could not be read, or that could not be priced.
+An answer is priced with the entry of the model id it reports, or else with the entry of the
+model id that was asked for (which was checked before forwarding).
 A 400 is not retried by n8n, so the message ends as a logged MODEL_UNAVAILABLE error, and
 eval/run.py stops the run. Calls already in flight when the limit is reached still finish, so the
 overshoot is at most the calls of one message.
@@ -288,8 +290,12 @@ class Handler(BaseHTTPRequestHandler):
             usage, response_model = usage_from_answer(content_type, data)
             if usage is None:
                 self.state.block("an answer had no readable usage block, so spending cannot be tracked")
-        entry = price_for(response_model or body.get("model"), self.state.prices)
-        record.update(status=status, response_model=response_model, usage=usage, cost_usd=cost_usd(usage, entry))
+        # The answer's id may be one prices.json does not list; the model asked for was priced in admit().
+        entry = price_for(response_model, self.state.prices) or price_for(body.get("model"), self.state.prices)
+        cost = cost_usd(usage, entry)
+        if usage is not None and cost is None:  # fail closed: a call that cannot be priced cannot be capped
+            self.state.block("an answer could not be priced, so spending cannot be tracked")
+        record.update(status=status, response_model=response_model, usage=usage, cost_usd=cost)
         self.state.log(record)
         return self._send(status, data, content_type, headers)
 

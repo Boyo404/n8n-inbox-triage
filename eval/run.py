@@ -276,7 +276,7 @@ def run_cost(calls, prices):
             unreadable += 1
         if not usage:
             continue
-        entry = P.price_for(call.get("response_model") or call.get("model"), prices)
+        entry = P.price_for(call.get("response_model"), prices) or P.price_for(call.get("model"), prices)
         cost = P.cost_usd(usage, entry)
         if cost is None:
             unpriced += 1

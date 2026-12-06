@@ -154,6 +154,11 @@ class CostTest(unittest.TestCase):
         spend = R.run_cost([call(0, response_model="model-a-20260101")], PRICES)
         self.assertEqual(spend["unpriced_calls"], 0)
 
+    def test_unlisted_answer_id_uses_the_price_of_the_model_asked_for(self):
+        spend = R.run_cost([call(0, response_model="model-a-v2-unlisted")], PRICES)
+        self.assertEqual(spend["unpriced_calls"], 0)
+        self.assertAlmostEqual(spend["spent_usd"], 0.0015)
+
 
 class PreflightTest(unittest.TestCase):
     def test_ok(self):

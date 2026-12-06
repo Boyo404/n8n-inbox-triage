@@ -33,8 +33,8 @@ CLASSIFY_SYSTEM = 'Categories "appointment", "complaint", "fallback".'
 class FakeUpstream:
     """Answers /v1/messages like the API and remembers the headers it received."""
 
-    def __init__(self, mode="json", usage=None, status=200):
-        self.mode, self.status = mode, status
+    def __init__(self, mode="json", usage=None, status=200, answer_model=None):
+        self.mode, self.status, self.answer_model = mode, status, answer_model
         self.usage = usage or {"input_tokens": 1000, "output_tokens": 200}
         self.received = []
         outer = self
@@ -57,7 +57,7 @@ class FakeUpstream:
             def do_POST(self):
                 raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 outer.received.append({"path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": raw})
-                model = json.loads(raw).get("model")
+                model = outer.answer_model or json.loads(raw).get("model")
                 if outer.status != 200:
                     data, ctype = b'{"type":"error","error":{"type":"overloaded_error"}}', "application/json"
                     status = outer.status
@@ -93,9 +93,11 @@ class FakeUpstream:
 class ProxyCase(unittest.TestCase):
     upstream_mode = "json"
     upstream_status = 200
+    answer_model = None
 
     def setUp(self):
-        self.upstream = FakeUpstream(self.upstream_mode, status=self.upstream_status)
+        self.upstream = FakeUpstream(self.upstream_mode, status=self.upstream_status,
+                                     answer_model=self.answer_model)
         self.tmp = tempfile.mkdtemp()
         self.log_path = os.path.join(self.tmp, "calls.jsonl")
         self.proxy = P.make_server(0.009, PRICES, port=0, upstream=self.upstream.url, log_path=self.log_path)
@@ -219,6 +221,36 @@ class NoUsageTest(ProxyCase):
         status, payload = self.post()
         self.assertEqual(status, 400)
         self.assertIn("no readable usage", payload["error"]["message"])
+        self.assertEqual(len(self.upstream.received), 1)
+
+
+class OtherAnswerModelTest(ProxyCase):
+    """The API may answer with an id that is not in prices.json (a snapshot with another format)."""
+    answer_model = "model-priced-v2-unlisted"
+
+    def test_cost_falls_back_to_the_price_of_the_model_asked_for(self):
+        for _ in range(5):
+            self.assertEqual(self.post()[0], 200)
+        first = self.calls()[0]
+        self.assertEqual(first["response_model"], "model-priced-v2-unlisted")
+        self.assertAlmostEqual(first["cost_usd"], 0.002)
+        self.assertEqual(self.post()[0], 400)  # the limit still holds
+        self.assertEqual(len(self.upstream.received), 5)
+
+
+class UnpricedAnswerTest(ProxyCase):
+    """If an answer with usage still cannot be priced, the proxy stops forwarding (fail closed)."""
+
+    def test_unpriced_answer_blocks_further_calls(self):
+        real = P.cost_usd
+        P.cost_usd = lambda usage, entry: None
+        try:
+            self.assertEqual(self.post()[0], 200)
+        finally:
+            P.cost_usd = real
+        status, payload = self.post()
+        self.assertEqual(status, 400)
+        self.assertIn("could not be priced", payload["error"]["message"])
         self.assertEqual(len(self.upstream.received), 1)
 
 
