@@ -1,7 +1,9 @@
 {
-  "note": "USD per million tokens. Filled in before the first live run from the official pricing page, with its URL and the date it was checked. Until then cost is not computed.",
+  "note": "USD per million tokens. Each price is filled in from the official pricing page, with its URL and the date it was checked. A model whose entry has a null price, URL or date cannot run live: eval/proxy.py refuses its calls and eval/run.py refuses to start, because the spending limit could not be enforced. A dated snapshot id (<id>-YYYYMMDD) uses the entry of its alias.",
   "models": {
     "claude-haiku-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
-    "claude-sonnet-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null}
+    "claude-sonnet-4-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
+    "claude-haiku-5-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null},
+    "claude-sonnet-5-5": {"input_usd_per_mtok": null, "output_usd_per_mtok": null, "source_url": null, "checked_on": null}
   }
 }
