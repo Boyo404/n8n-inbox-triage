@@ -8,7 +8,8 @@
 
 Standard library only. The harness talks to n8n, the mock and the proxy on 127.0.0.1 and
 nowhere else; in live mode only the proxy (eval/proxy.py) talks to api.anthropic.com. The
-harness never sees the API key: n8n sends it to the proxy from its encrypted credential.
+harness does not need the API key: n8n sends it from its encrypted credential, and it passes
+through the proxy (in this process unless --external-proxy) as a header that is never written.
 Exit codes: 0 ok; 1 a gate failed (SPEC 11.4), including a run stopped by --max-usd; 2 usage
 error, seal mismatch, a service that does not answer, or a live run refused before it started.
 

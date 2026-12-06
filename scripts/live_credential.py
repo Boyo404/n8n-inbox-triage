@@ -4,8 +4,9 @@
 
 Run it with n8n STOPPED, with ANTHROPIC_API_KEY set only for this process (and removed when it
 ends). Never store the variable at user or system level: every process the user starts inherits it,
-coding assistants included. This script is the only one that needs the key; eval/run.py and
-eval/proxy.py never see it. What it does:
+coding assistants included. This script is the only one that needs the variable; eval/run.py
+and eval/proxy.py do not (the key reaches the proxy as a header from n8n's credential, and the
+proxy never writes headers down). What it does:
   0. warns if ANTHROPIC_API_KEY is also stored at user or system level (Windows registry). Only the
      name is looked up; the value is never read;
   1. reads the key from ANTHROPIC_API_KEY (nothing else: no argument, no file);
@@ -193,6 +194,15 @@ def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
     ap.add_argument("--temp-dir", default=None, help="where the temporary file goes (default: the user's temp)")
     args = ap.parse_args(argv)
 
+    temp_dir = pathlib.Path(args.temp_dir or tempfile.gettempdir()).resolve()
+    if temp_dir == ROOT or ROOT in temp_dir.parents:
+        print("refusing: the temporary file must be outside the repo", file=sys.stderr)
+        return 2
+    # Before any other check, so that a run refused for another reason still cleans up.
+    deleted, left = remove_leftovers(temp_dir)
+    if deleted or left:
+        print("cred-live-* files left by an earlier run: %d deleted, %d could not be deleted" % (deleted, left))
+
     key = (environ.get(ENV_VAR) or "").strip()
     if not key:
         print("%s is not set for this process: launch the script with the variable set only for it"
@@ -209,14 +219,6 @@ def main(argv=None, environ=None, runner=run_import, scopes=persistent_scopes):
     if port_in_use(args.port):
         print("port %d is in use: stop n8n before importing" % args.port, file=sys.stderr)
         return 2
-    temp_dir = pathlib.Path(args.temp_dir or tempfile.gettempdir()).resolve()
-    if temp_dir == ROOT or ROOT in temp_dir.parents:
-        print("refusing: the temporary file must be outside the repo", file=sys.stderr)
-        return 2
-
-    deleted, left = remove_leftovers(temp_dir)
-    if deleted or left:
-        print("cred-live-* files left by an earlier run: %d deleted, %d could not be deleted" % (deleted, left))
 
     fd, name = tempfile.mkstemp(prefix="cred-live-", suffix=".json", dir=str(temp_dir))
     path = pathlib.Path(name)

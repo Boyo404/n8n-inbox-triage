@@ -116,6 +116,15 @@ class LiveCredentialTest(unittest.TestCase):
         self.assertIn("left by an earlier run: 1 deleted, 0 could not be deleted", out)
         self.assertEqual(os.listdir(self.temp_dir), [])
 
+    def test_a_refused_run_still_deletes_leftovers(self):
+        left = os.path.join(self.temp_dir, "cred-live-old.json")
+        with open(left, "w", encoding="utf-8") as fh:
+            fh.write(SENTINEL_KEY)
+        code, out, err = self.call(self.args(), env={"PATH": ""}, runner=self.fail_runner)
+        self.assertEqual(code, 2)
+        self.assertIn("is not set", err)
+        self.assertEqual(os.listdir(self.temp_dir), [])
+
     def test_the_warning_is_shown_when_the_import_raises_too(self):
         def boom(cmd, env):
             raise RuntimeError("import crashed")
