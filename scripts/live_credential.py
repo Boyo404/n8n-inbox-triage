@@ -15,8 +15,9 @@ proxy never writes headers down). What it does:
      asks for it with getpass (nothing else: no argument, no file). With no console on stdin (a
      pipe, a file or a redirect from NUL) and no variable it stops with exit code 2;
   2. writes the credential JSON to a new file in the user's temp folder, outside the repo. On
-     Windows the file's inherited permissions are removed and only the current user is granted
-     access (icacls) before the key is written;
+     Windows, before the key is written, the file's whole access list is replaced by one entry for
+     the account this process runs as (its SID, taken from the process token), the account is made
+     the owner, and the list is read back: any other entry stops the run;
   3. imports it with `arrancar.ps1 -N8nArgs import:credentials` (already on its allow list). The
      command line carries only the file path; the child process does not inherit ANTHROPIC_API_KEY.
      n8n encrypts the data with its own key when it imports it;
@@ -36,6 +37,7 @@ The key is never printed. n8n's own output is shown with the key replaced by ***
 """
 
 import argparse
+import ctypes
 import getpass
 import json
 import os
@@ -157,15 +159,115 @@ def credential_json(key, proxy_url):
                         "data": {"apiKey": key, "url": proxy_url}}], indent=2) + "\n"
 
 
+def current_user_sid():
+    """Windows: the SID of the account this process runs as, read from its token (not from USERNAME)."""
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                             ctypes.POINTER(wintypes.DWORD)]
+    advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):  # TOKEN_QUERY
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        size = wintypes.DWORD()
+        advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))  # 1 = TokenUser
+        buf = ctypes.create_string_buffer(size.value)
+        if not advapi32.GetTokenInformation(token, 1, buf, size, ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        psid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]  # TOKEN_USER.User.Sid
+        text = wintypes.LPWSTR()
+        if not advapi32.ConvertSidToStringSidW(psid, ctypes.byref(text)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return text.value
+        finally:
+            kernel32.LocalFree(text)
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def _security_text(path=None, sddl=None):
+    """Windows: owner and access list as SDDL, read from a file or normalized from an SDDL string,
+    so that both sides of a comparison are written the same way."""
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    advapi32.GetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                          ctypes.POINTER(wintypes.DWORD)]
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(wintypes.LPWSTR), ctypes.c_void_p]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    info = 0x1 | 0x4  # OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+    if sddl is not None:
+        psd = ctypes.c_void_p()
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(psd), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        sd, owned = psd, True
+    else:
+        size = wintypes.DWORD()
+        advapi32.GetFileSecurityW(str(path), info, None, 0, ctypes.byref(size))
+        buf = ctypes.create_string_buffer(size.value)
+        if not advapi32.GetFileSecurityW(str(path), info, buf, size, ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        sd, owned = ctypes.cast(buf, ctypes.c_void_p), False
+    try:
+        text = wintypes.LPWSTR()
+        if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, info, ctypes.byref(text), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return text.value
+        finally:
+            kernel32.LocalFree(text)
+    finally:
+        if owned:
+            kernel32.LocalFree(sd)
+
+
+def _set_security(path, sddl):
+    """Windows: replaces the owner and the whole access list of `path`, which no longer inherits."""
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    advapi32.SetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    psd = ctypes.c_void_p()
+    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(psd), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        # OWNER | DACL | PROTECTED_DACL: inherited entries are dropped along with every explicit one.
+        if not advapi32.SetFileSecurityW(str(path), 0x1 | 0x4 | 0x80000000, psd):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.LocalFree(psd)
+
+
 def restrict_to_user(path):
-    """Windows: drop inherited permissions and grant only the current user. Returns icacls' answer."""
+    """Leaves the file readable only by the account this process runs as. Returns a readable summary.
+
+    Windows: the owner and the whole access list are replaced (a single full-control entry for the
+    token's SID, protected from inheritance), then read back. Editing the list with icacls
+    /inheritance:r /grant:r was not enough: entries the file got explicitly when it was created, for
+    instance SYSTEM and Administrators when the folder has nothing to inherit, stayed in place.
+    """
     if os.name != "nt":
         os.chmod(path, 0o600)
         return "chmod 600"
-    res = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", "%s:F" % getpass.getuser()],
-                         capture_output=True, text=True)
-    if res.returncode != 0:
-        raise OSError("icacls failed with exit code %d" % res.returncode)
+    sid = current_user_sid()
+    wanted = "O:%sD:P(A;;FA;;;%s)" % (sid, sid)
+    _set_security(path, wanted)
+    actual = _security_text(path=path)
+    if actual != _security_text(sddl=wanted):
+        raise OSError("the temporary file still grants access to other accounts: %s" % actual)
     shown = subprocess.run(["icacls", str(path)], capture_output=True, text=True).stdout
     return " ".join(shown.replace(str(path), "").split())
 

@@ -26,6 +26,25 @@ def cred_path_from(cmd):
     return re.search(r"--input=(.+?)'\)", cmd[-1]).group(1)
 
 
+# Read with .NET, not with the code under test: the account of this process, the file's owner, whether
+# it inherits, and the SID of every access entry. SIDs, not names, which depend on the language.
+ACCESS_PS = (
+    "$a = Get-Acl -LiteralPath $env:ACL_PATH; "
+    "$sid = [Security.Principal.SecurityIdentifier]; "
+    "[pscustomobject]@{ me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
+    "owner = $a.GetOwner($sid).Value; protected = $a.AreAccessRulesProtected; "
+    "sids = @($a.GetAccessRules($true, $true, $sid) | ForEach-Object { $_.IdentityReference.Value }) } "
+    "| ConvertTo-Json -Compress")
+
+
+def access_of(path):
+    res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ACCESS_PS],
+                         capture_output=True, text=True, env=dict(os.environ, ACL_PATH=path), timeout=60)
+    if res.returncode != 0:
+        raise AssertionError("Get-Acl failed: %s" % res.stderr)
+    return json.loads(res.stdout)
+
+
 class LiveCredentialTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -64,6 +83,18 @@ class LiveCredentialTest(unittest.TestCase):
             self.seen["acl"] = subprocess.run(["icacls", path], capture_output=True, text=True).stdout
         return 0, "Successfully imported 1 credential."
 
+    def access_runner(self, cmd, env):
+        result = self.ok_runner(cmd, env)
+        self.seen["access"] = access_of(self.seen["path"])
+        return result
+
+    def assert_only_the_user(self):
+        access, acl = self.seen["access"], self.seen["acl"]
+        # Nobody but the account running the script: not SYSTEM, not Administrators, not another user.
+        self.assertEqual(set(access["sids"]), {access["me"]}, "%s\n%s" % (access, acl))
+        self.assertEqual(access["owner"], access["me"], "%s\n%s" % (access, acl))
+        self.assertTrue(access["protected"], "%s\n%s" % (access, acl))
+
     def test_imports_through_a_temp_file_that_is_deleted(self):
         code, out, err = self.call(self.args("--proxy-url", "http://127.0.0.1:8098"))
         self.assertEqual(code, 0, err)
@@ -71,7 +102,9 @@ class LiveCredentialTest(unittest.TestCase):
         self.assertEqual(cred["id"], "inboxTriageLlm01")
         self.assertEqual(cred["type"], "anthropicApi")
         self.assertEqual(cred["data"], {"apiKey": SENTINEL_KEY, "url": "http://127.0.0.1:8098"})
-        self.assertTrue(self.seen["path"].startswith(self.temp_dir))
+        # The script resolves the folder; on GitHub's Windows runner TEMP is a short 8.3 path (RUNNER~1).
+        self.assertEqual(os.path.normcase(os.path.realpath(os.path.dirname(self.seen["path"]))),
+                         os.path.normcase(os.path.realpath(self.temp_dir)))
         self.assertFalse(os.path.exists(self.seen["path"]))
         self.assertEqual(os.listdir(self.temp_dir), [])
         # the key is in neither the command line nor the child's environment nor the output
@@ -84,12 +117,28 @@ class LiveCredentialTest(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows ACL")
     def test_temp_file_is_restricted_to_the_user(self):
-        self.call(self.args())
-        acl = self.seen["acl"]
-        self.assertIn(getpass.getuser().lower(), acl.lower())
-        for group in ("BUILTIN\\Users", "Everyone", "Todos", "Usuarios", "Authenticated Users"):
-            self.assertNotIn(group.lower(), acl.lower())
-        self.assertEqual(len([line for line in acl.splitlines() if ":(" in line]), 1)
+        code, out, err = self.call(self.args(), runner=self.access_runner)
+        self.assertEqual(code, 0, err)
+        self.assert_only_the_user()
+
+    @unittest.skipUnless(os.name == "nt", "Windows ACL")
+    def test_restricted_when_the_folder_has_nothing_to_inherit(self):
+        # A file created in such a folder gets the token's default list as its own entries (SYSTEM,
+        # Administrators); dropping inheritance alone leaves them in place.
+        res = subprocess.run(["icacls", self.temp_dir, "/inheritance:r", "/grant:r",
+                              "*%s:F" % L.current_user_sid()], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        code, out, err = self.call(self.args(), runner=self.access_runner)
+        self.assertEqual(code, 0, err)
+        self.assert_only_the_user()
+
+    @unittest.skipUnless(os.name == "nt", "Windows ACL")
+    def test_a_list_that_cannot_be_restricted_stops_before_the_key_is_written(self):
+        with mock.patch.object(L, "_set_security", lambda path, sddl: None):
+            with self.assertRaises(OSError):
+                self.call(self.args())
+        self.assertEqual(self.seen, {})  # the import never ran
+        self.assertEqual(os.listdir(self.temp_dir), [])
 
     def test_file_is_deleted_when_the_import_raises(self):
         def boom(cmd, env):
