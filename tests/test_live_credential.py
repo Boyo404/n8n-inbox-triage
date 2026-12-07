@@ -27,22 +27,57 @@ def cred_path_from(cmd):
 
 
 # Read with .NET, not with the code under test: the account of this process, the file's owner, whether
-# it inherits, and the SID of every access entry. SIDs, not names, which depend on the language.
+# it inherits, and the SID of every access entry, one per line. SIDs, not names, which depend on the
+# language. No cmdlet (Get-Acl, ConvertTo-Json), so no module has to be loaded: Windows PowerShell 5.1
+# started from pwsh 7 inherits pwsh's PSModulePath and can pick pwsh's own modules, which it cannot load
+# (CouldNotAutoloadMatchingModule on the Windows CI runner, whose shell is pwsh).
 ACCESS_PS = (
-    "$a = Get-Acl -LiteralPath $env:ACL_PATH; "
+    "$a = [System.IO.File]::GetAccessControl($env:ACL_PATH); "
     "$sid = [Security.Principal.SecurityIdentifier]; "
-    "[pscustomobject]@{ me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
-    "owner = $a.GetOwner($sid).Value; protected = $a.AreAccessRulesProtected; "
-    "sids = @($a.GetAccessRules($true, $true, $sid) | ForEach-Object { $_.IdentityReference.Value }) } "
-    "| ConvertTo-Json -Compress")
+    "[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; "
+    "$a.GetOwner($sid).Value; $a.AreAccessRulesProtected; "
+    "foreach ($r in $a.GetAccessRules($true, $true, $sid)) { $r.IdentityReference.Value }")
 
 
 def access_of(path):
+    # PSModulePath is dropped as well, so 5.1 builds its own default.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["ACL_PATH"] = path
     res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ACCESS_PS],
-                         capture_output=True, text=True, env=dict(os.environ, ACL_PATH=path), timeout=60)
-    if res.returncode != 0:
-        raise AssertionError("Get-Acl failed: %s" % res.stderr)
-    return json.loads(res.stdout)
+                         capture_output=True, text=True, env=env, timeout=60)
+    lines = res.stdout.split()
+    if res.returncode != 0 or res.stderr.strip() or len(lines) < 3 or lines[2] not in ("True", "False"):
+        raise AssertionError("reading the access list failed: %s %s" % (res.stdout, res.stderr))
+    return {"me": lines[0], "owner": lines[1], "protected": lines[2] == "True", "sids": lines[3:]}
+
+
+@unittest.skipUnless(os.name == "nt", "Windows ACL")
+class AccessOfTest(unittest.TestCase):
+    """access_of() must work when PSModulePath puts first modules that Windows PowerShell cannot load."""
+
+    def test_modules_that_cannot_be_loaded_come_first(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            modules = os.path.join(tmp, "Modules")
+            # Modules that 5.1 finds before its own and refuses to load: they ask for PowerShell 7.
+            for name, cmdlets in (("Microsoft.PowerShell.Security", '"Get-Acl", "Set-Acl"'),
+                                  ("Microsoft.PowerShell.Utility", '"ConvertTo-Json", "Write-Output"')):
+                os.makedirs(os.path.join(modules, name))
+                with open(os.path.join(modules, name, name + ".psd1"), "w", encoding="utf-8") as fh:
+                    fh.write('@{ ModuleVersion = "7.0.0.0"; PowerShellVersion = "7.0"; '
+                             'CmdletsToExport = %s }\n' % cmdlets)
+            target = os.path.join(tmp, "file.txt")
+            with open(target, "w", encoding="utf-8") as fh:
+                fh.write("x")
+            system = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32",
+                                  "WindowsPowerShell", "v1.0", "Modules")
+            with mock.patch.dict(os.environ, {"PSModulePath": modules + os.pathsep + system}):
+                access = access_of(target)
+            self.assertTrue(access["me"].startswith("S-1-"), access)
+            self.assertTrue(access["owner"].startswith("S-1-"), access)
+            self.assertTrue(access["sids"], access)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class LiveCredentialTest(unittest.TestCase):
